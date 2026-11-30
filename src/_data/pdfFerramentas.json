@@ -1,0 +1,92 @@
+[
+ {
+  "grupo": "Organizar PDF",
+  "classe": "org",
+  "itens": [
+   {
+    "id": "juntar",
+    "titulo": "Juntar PDF",
+    "desc": "Una vários PDFs em um só, na ordem que você escolher.",
+    "icone": "⊕"
+   },
+   {
+    "id": "dividir",
+    "titulo": "Dividir PDF",
+    "desc": "Separe o arquivo por intervalos, a cada N páginas ou página por página.",
+    "icone": "✂"
+   },
+   {
+    "id": "remover",
+    "titulo": "Remover páginas",
+    "desc": "Apague páginas indesejadas e baixe o restante.",
+    "icone": "✕"
+   },
+   {
+    "id": "extrair",
+    "titulo": "Extrair páginas",
+    "desc": "Crie um novo PDF só com as páginas que você escolher.",
+    "icone": "⤴"
+   },
+   {
+    "id": "organizar",
+    "titulo": "Organizar PDF",
+    "desc": "Veja as miniaturas e reordene, gire ou descarte páginas.",
+    "icone": "⇅"
+   }
+  ]
+ },
+ {
+  "grupo": "Editar PDF",
+  "classe": "edit",
+  "itens": [
+   {
+    "id": "rodar",
+    "titulo": "Girar PDF",
+    "desc": "Gire todas as páginas, ou só algumas, em 90° ou 180°.",
+    "icone": "⟳"
+   },
+   {
+    "id": "numerar",
+    "titulo": "Inserir números de página",
+    "desc": "Numere as páginas, escolhendo posição, formato e a página inicial.",
+    "icone": "№"
+   },
+   {
+    "id": "marca",
+    "titulo": "Inserir marca d'água",
+    "desc": "Aplique um texto diagonal ou horizontal em todas as páginas.",
+    "icone": "◪"
+   },
+   {
+    "id": "recortar",
+    "titulo": "Recortar PDF",
+    "desc": "Corte as margens de todas as páginas, em milímetros.",
+    "icone": "⛶"
+   }
+  ]
+ },
+ {
+  "grupo": "Converter em PDF",
+  "classe": "para",
+  "itens": [
+   {
+    "id": "jpg-para-pdf",
+    "titulo": "JPG para PDF",
+    "desc": "Transforme fotos e imagens (JPG, PNG, WebP) em um único PDF.",
+    "icone": "▣"
+   }
+  ]
+ },
+ {
+  "grupo": "Converter de PDF",
+  "classe": "de",
+  "itens": [
+   {
+    "id": "pdf-para-jpg",
+    "titulo": "PDF para JPG",
+    "desc": "Salve cada página como imagem JPG ou PNG, em até 300 dpi.",
+    "icone": "▤"
+   }
+  ]
+ }
+]
