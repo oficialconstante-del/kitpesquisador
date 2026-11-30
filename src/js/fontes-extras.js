@@ -121,7 +121,8 @@
     url(p, base) {
       if (p.tipo && p.tipo !== "artigo") return null; // só artigos
       let q = `(${p.q})`;
-      if (p.de || p.ate) q += ` AND bibjson.year:${faixa(p, "*", soAno)}`;
+      // O DOAJ não aceita curinga (*) nos intervalos: usa anos-limite.
+      if (p.de || p.ate) q += ` AND bibjson.year:[${p.de || 1000} TO ${p.ate || 2100}]`;
       if (p.idioma) q += ` AND bibjson.journal.language:${p.idioma.toUpperCase()}`;
       return `${base.replace(/\/$/, "")}/api/search/articles/${enc(q)}?pageSize=${POR_PAGINA}&page=${p.pag}`;
     },
