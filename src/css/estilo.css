@@ -1017,3 +1017,29 @@ html.est-aberto { overflow: hidden; }
 .est-nome-edit { display: flex; align-items: center; gap: 0.25rem; flex: 1 1 12rem; }
 .est-renomear { flex: 1; min-width: 0; font: inherit; font-size: 0.9rem; padding: 0.35rem 0.5rem; border: 1px solid var(--cor-primaria); border-radius: var(--raio-pequeno); background: var(--cor-fundo); color: var(--cor-texto); }
 .est-ext { color: var(--cor-texto-suave); font-weight: 400; }
+
+/* ---- Studio PDF: ferramentas extras (editar, assinar, ocultar, comparar, formulários) ---- */
+.est-overlay.est-ativo { pointer-events: auto; cursor: crosshair; touch-action: none; }
+.est-it { position: absolute; cursor: move; user-select: none; -webkit-user-select: none; box-sizing: border-box; }
+.est-it-t { font-family: Helvetica, Arial, sans-serif; line-height: 1.2; white-space: pre; transform-origin: 0 0; }
+.est-it-i { height: auto; }
+.est-folha img.est-it-i { height: auto; position: absolute; }
+.est-it.sel { outline: 2px dashed var(--ac); outline-offset: 2px; }
+.est-grupo-botoes { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.est-prev-img { max-width: 100%; max-height: 6rem; object-fit: contain; border: 1px solid var(--cor-borda); border-radius: var(--raio-pequeno); background: #fff; }
+.est-pad { width: 100%; height: auto; aspect-ratio: 14 / 5; background: #fff; border: 1px dashed var(--cor-borda); border-radius: var(--raio-pequeno); touch-action: none; cursor: crosshair; }
+.est-lateral textarea, .est-lateral input[type=text] { width: 100%; box-sizing: border-box; font: inherit; font-size: 0.9rem; padding: 0.45rem 0.6rem; border: 1px solid var(--cor-borda); border-radius: var(--raio-pequeno); background: var(--cor-fundo); color: var(--cor-texto); }
+.est-lateral input[type=color] { width: 3rem; height: 2rem; padding: 0; border: 1px solid var(--cor-borda); border-radius: var(--raio-pequeno); background: none; cursor: pointer; }
+.est-lateral select { width: 100%; font: inherit; font-size: 0.9rem; padding: 0.4rem; border: 1px solid var(--cor-borda); border-radius: var(--raio-pequeno); background: var(--cor-fundo); color: var(--cor-texto); }
+.est-comp { width: min(60rem, 100%); margin: 0 auto; display: flex; flex-direction: column; gap: var(--espaco-3); }
+.est-barra-esq { display: flex; flex-direction: column; gap: 0.2rem; }
+.est-comp-arq { font-size: 0.88rem; color: var(--cor-texto-suave); word-break: break-all; }
+.est-comp-res { margin: 0; font-weight: 700; }
+.est-neutro { color: var(--cor-texto-suave); font-weight: 400; }
+.est-dif { display: flex; flex-direction: column; gap: 2px; font-size: 0.9rem; }
+.est-dif-l { display: flex; gap: 0.6rem; padding: 0.3rem 0.6rem; border-radius: 4px; }
+.est-dif-l.rem { background: #fde7e7; color: #5a1a1a; }
+.est-dif-l.add { background: #e4f6e8; color: #17421f; }
+.est-dif-m { font-weight: 700; width: 1rem; flex: none; }
+.est-dif-t { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.est-dif-p { flex: none; font-size: 0.78rem; opacity: 0.7; white-space: nowrap; }
