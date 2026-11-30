@@ -1,0 +1,48 @@
+---
+layout: base.njk
+titulo: "Ferramentas PDF grátis: juntar, dividir, girar e converter"
+descricao: "Junte, divida, extraia e remova páginas, organize, gire, numere, recorte, aplique marca d'água e converta PDF em imagem (e imagem em PDF). Tudo no seu navegador, sem enviar arquivos."
+permalink: /ferramentas-pdf/
+scripts:
+  - pdf-nucleo.js
+  - pdf-ferramentas.js
+---
+<h1>Ferramentas PDF</h1>
+<p class="texto">Escolha uma ferramenta, envie o arquivo e baixe o resultado. <strong>Os PDFs são processados no seu próprio navegador e não são enviados a nenhum servidor</strong>, o que serve bem para artigos, fontes e documentos de pesquisa.</p>
+
+<section id="pdf-painel" class="cartao pdf-painel" aria-labelledby="pdf-titulo" hidden>
+  <div class="pdf-painel-topo">
+    <h2 id="pdf-titulo"></h2>
+    <button type="button" id="pdf-fechar" class="pdf-mini" aria-label="Fechar ferramenta" title="Fechar">✕</button>
+  </div>
+  <p id="pdf-desc" class="pdf-desc"></p>
+  <label id="pdf-zona" class="pdf-zona">
+    <input id="pdf-entrada" type="file">
+    <span class="pdf-zona-texto"></span>
+  </label>
+  <p id="pdf-dica" class="pdf-dica"></p>
+  <ul id="pdf-arquivos" class="pdf-arquivos"></ul>
+  <ul id="pdf-org" class="pdf-org"></ul>
+  <div id="pdf-opcoes" class="pdf-opcoes" hidden></div>
+  <button type="button" id="pdf-processar" class="botao" hidden>Processar</button>
+  <p id="pdf-status" class="pdf-status" role="status" aria-live="polite"></p>
+  <div id="pdf-saidas" class="pdf-saidas-area"></div>
+</section>
+
+{% for g in pdfFerramentas %}
+<h2 class="pdf-grupo">{{ g.grupo }}</h2>
+<div class="grade-cartoes pdf-grade">
+  {%- for f in g.itens %}
+  <button type="button" class="cartao pdf-card g-{{ g.classe }}" data-id="{{ f.id }}" data-titulo="{{ f.titulo }}" data-desc="{{ f.desc }}">
+    <span class="pdf-icone" aria-hidden="true">{{ f.icone }}</span>
+    <span class="pdf-card-texto"><strong>{{ f.titulo }}</strong><small>{{ f.desc }}</small></span>
+  </button>
+  {%- endfor %}
+</div>
+{% endfor %}
+
+<h2>Perguntas frequentes</h2>
+<details><summary>Meus arquivos são enviados para algum servidor?</summary><p>Não. O processamento acontece no seu navegador, com bibliotecas de código aberto (pdf-lib e PDF.js). Depois de carregada a página e as bibliotecas, nada do seu arquivo sai do computador.</p></details>
+<details><summary>Existe limite de tamanho?</summary><p>Não há limite imposto pelo site, mas o navegador usa a memória do seu aparelho. Arquivos muito grandes (centenas de megabytes) podem ficar lentos ou travar, principalmente no celular.</p></details>
+<details><summary>Por que não há conversão de Word, Excel e PowerPoint?</summary><p>Converter documentos do Office com fidelidade exige um programa próprio de conversão, que não roda de forma confiável dentro do navegador. Para esses casos, use o próprio Word ("Salvar como PDF") ou o LibreOffice.</p></details>
+<details><summary>PDFs com senha funcionam?</summary><p>Não. Se o arquivo estiver protegido, o site avisa. Remova a proteção no programa que a criou e envie de novo.</p></details>
