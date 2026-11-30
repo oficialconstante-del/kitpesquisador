@@ -6,9 +6,11 @@
   "scripts": {
     "start": "eleventy --serve",
     "build": "eleventy",
-    "test": "node tests/test-ferramentas.js && node tests/test-buscador.js && node tests/test-pesquisa.js && node tests/test-fontes-extras.js"
+    "test": "node tests/test-ferramentas.js && node tests/test-buscador.js && node tests/test-pesquisa.js && node tests/test-fontes-extras.js && node tests/test-pdf.js"
   },
   "dependencies": {
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^6.5.438",
     "sharp": "^0.35.5"
   },
   "devDependencies": {
