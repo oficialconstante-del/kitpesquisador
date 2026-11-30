@@ -262,4 +262,15 @@ teste("fusão: BDTD sem DOI e DataCite com DOI; mesmo DOI de bases diferentes vi
   assert.equal(m[0].autores[0].nome, "Ana Maria Souza");
 });
 
+teste("campos específicos viram cláusulas por fonte", () => {
+  const c = { q: "", aut: "Ginzburg", tit: "micro", pub: "Revista X", issn: "0104-8775", kw: "global" };
+  assert.ok(dec(url("bdtd", c)).includes("type0[]=Author") && url("bdtd", c).includes("join=AND"));
+  assert.ok(dec(url("doaj", c)).includes('bibjson.journal.issns:"0104-8775"'));
+  assert.ok(dec(url("hal", c)).includes("authFullName_t:Ginzburg"));
+  assert.ok(dec(url("openaire", c)).includes("authorFullName=Ginzburg"));
+  assert.ok(dec(url("europepmc", c)).includes('AUTH:"Ginzburg"'));
+  assert.ok(dec(url("datacite", c)).includes("creators.name:"));
+  assert.ok(dec(url("zenodo", c)).includes("journal.title:"));
+});
+
 console.log(`\n${ok} testes de fontes extras passaram.`);
