@@ -722,3 +722,25 @@ summary { padding: 0.15rem 0; }
 @media (max-width: 40rem) {
   .conceitos, .grade-busca { grid-template-columns: minmax(0, 1fr); }
 }
+
+
+/* ==========================================================================
+   Buscador: filtros retráteis, seleção de resultados e exportação em lote
+   ========================================================================== */
+.filtros > summary .selo { margin-left: var(--espaco-2); vertical-align: middle; }
+.resultado { position: relative; }
+.resultado .selecionar {
+  display: inline-flex; align-items: center; gap: var(--espaco-1); margin: 0 0 var(--espaco-2);
+  font-family: var(--fonte-interface); font-size: 0.85rem; font-weight: 500; color: var(--cor-texto-suave); cursor: pointer;
+}
+.resultado .selecionar input { width: auto; margin: 0; }
+.barra-lote {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--espaco-2) var(--espaco-3);
+  margin: var(--espaco-3) 0; padding: 0.75rem 1.25rem;
+  background: var(--cor-fundo-suave); border: 1px solid var(--cor-borda); border-radius: var(--raio);
+}
+.barra-lote .marcador { display: flex; align-items: center; gap: var(--espaco-2); margin: 0; font-weight: 500; font-size: 0.95rem; }
+.barra-lote .marcador input { width: auto; margin: 0; }
+.lote-contagem { font-family: var(--fonte-interface); font-size: 0.9rem; color: var(--cor-texto-suave); }
+.lote-botoes { display: flex; flex-wrap: wrap; gap: var(--espaco-2); margin-left: auto; }
+@media (max-width: 40rem) { .lote-botoes { margin-left: 0; } }
