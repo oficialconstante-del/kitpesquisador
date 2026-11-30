@@ -667,6 +667,7 @@ if (typeof document !== "undefined") {
       selLingua.value = linguaEstilos;
       selLingua.addEventListener("change", () => {
         definirLingua(selLingua.value);
+        if (window.kpEvento) window.kpEvento("ref-termos-" + linguaEstilos);
         try { localStorage.setItem("kp_ref_lingua", linguaEstilos); } catch (e) { /* ok */ }
         atualizar();
         desenharLista();
@@ -731,6 +732,7 @@ if (typeof document !== "undefined") {
         <span class="ref-status" id="st-${k}" role="status" aria-live="polite"></span>`;
       cartoes.appendChild(c);
       c.querySelector("button").addEventListener("click", async () => {
+        if (window.kpEvento) window.kpEvento("ref-copiar-" + k);
         const ref = ler();
         if (!limpo(ref.titulo)) { aviso("Preencha ao menos o título para gerar a referência.", "alerta"); return; }
         const f = formatar(ref, k);
