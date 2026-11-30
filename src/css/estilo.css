@@ -520,3 +520,7 @@ a.selo.selo-aberto:hover { background: var(--cor-selo-aberto-hover); color: var(
   .tabela-fontes td:last-child { padding-bottom: var(--espaco-2); }
   .tabela-fontes td::before { content: attr(data-rotulo) ": "; font-family: var(--fonte-interface); font-size: 0.8rem; font-weight: 600; color: var(--cor-texto-suave); }
 }
+
+/* Gerador de referências: idioma dos termos */
+.campo-lingua { margin: var(--espaco-2) 0 var(--espaco-3); max-width: 40rem; }
+.campo-lingua select { width: auto; max-width: 100%; }
