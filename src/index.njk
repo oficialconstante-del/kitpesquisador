@@ -150,6 +150,10 @@ scripts:
 </section>
 <noscript><p class="mensagem alerta">O buscador precisa de JavaScript. Ative-o no navegador para pesquisar.</p></noscript>
 
+<div id="progresso" class="progresso" hidden>
+  <div class="progresso-topo"><span id="progresso-rotulo">Carregando…</span><span id="progresso-pct" aria-hidden="true">0%</span></div>
+  <div id="progresso-trilho" class="progresso-trilho" role="progressbar" aria-label="Progresso do carregamento" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="progresso-barra" class="progresso-barra"></div></div>
+</div>
 <div id="status" class="mensagem" role="status" aria-live="polite" hidden></div>
 <section id="metricas" class="cartao metricas" aria-labelledby="titulo-metricas" hidden>
   <div class="metricas-topo">
