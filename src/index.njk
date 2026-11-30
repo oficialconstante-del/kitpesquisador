@@ -155,15 +155,9 @@ scripts:
   <div id="progresso-trilho" class="progresso-trilho" role="progressbar" aria-label="Progresso do carregamento" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="progresso-barra" class="progresso-barra"></div></div>
 </div>
 <div id="status" class="mensagem" role="status" aria-live="polite" hidden></div>
-<section id="metricas" class="cartao metricas" aria-labelledby="titulo-metricas" hidden>
-  <div class="metricas-topo">
-    <h2 id="titulo-metricas">Métricas de citação</h2>
-    <button type="button" id="metricas-copiar" class="botao botao-secundario botao-pequeno">Copiar métricas</button>
-  </div>
-  <p id="metricas-escopo" class="metricas-escopo"></p>
-  <dl id="metricas-grade" class="metricas-grade"></dl>
-  <p id="metricas-nota" class="aviso"></p>
-</section>
+<h2 id="titulo-resultados" class="so-leitor-de-tela">Resultados da busca</h2>
+<ol id="resultados" class="lista-resultados"></ol>
+<nav id="paginacao" class="paginacao" aria-label="Páginas de resultados"></nav>
 <div id="lote" class="barra-lote" role="group" aria-label="Exportar resultados selecionados" hidden>
   <label class="marcador"><input id="lote-todos" type="checkbox"> Selecionar todos desta página</label>
   <span id="lote-contagem" class="lote-contagem" aria-live="polite">Nenhum selecionado</span>
@@ -176,9 +170,15 @@ scripts:
     <button type="button" class="botao botao-secundario botao-pequeno" data-lote="limpar" disabled>Limpar seleção</button>
   </div>
 </div>
-<h2 id="titulo-resultados" class="so-leitor-de-tela">Resultados da busca</h2>
-<ol id="resultados" class="lista-resultados"></ol>
-<nav id="paginacao" class="paginacao" aria-label="Páginas de resultados"></nav>
+<section id="metricas" class="cartao metricas" aria-labelledby="titulo-metricas" hidden>
+  <div class="metricas-topo">
+    <h2 id="titulo-metricas">Métricas de citação</h2>
+    <button type="button" id="metricas-copiar" class="botao botao-secundario botao-pequeno">Copiar métricas</button>
+  </div>
+  <p id="metricas-escopo" class="metricas-escopo"></p>
+  <dl id="metricas-grade" class="metricas-grade"></dl>
+  <p id="metricas-nota" class="aviso"></p>
+</section>
 
 <section id="bloco-outras" class="cartao outras-bases" aria-labelledby="titulo-outras" hidden>
   <h2 id="titulo-outras">Abrir esta busca em outras bases</h2>
