@@ -9,6 +9,12 @@ module.exports = function (eleventyConfig) {
     "node_modules/pdfjs-dist/build/pdf.min.mjs": "vendor/pdfjs/pdf.min.mjs",
     "node_modules/pdfjs-dist/build/pdf.worker.min.mjs": "vendor/pdfjs/pdf.worker.min.mjs",
     "node_modules/pdfjs-dist/standard_fonts": "vendor/pdfjs/standard_fonts",
+    // OCR (Tesseract): leitor, motor (variantes com rede LSTM) e dados de idioma Português e Inglês
+    "node_modules/tesseract.js/dist/tesseract.min.js": "vendor/tesseract/tesseract.min.js",
+    "node_modules/tesseract.js/dist/worker.min.js": "vendor/tesseract/worker.min.js",
+    "node_modules/tesseract.js-core/tesseract-core*lstm.*": "vendor/tesseract/core/",
+    "node_modules/@tesseract.js-data/por/4.0.0_best_int/por.traineddata.gz": "vendor/tesseract/lang/por.traineddata.gz",
+    "node_modules/@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz": "vendor/tesseract/lang/eng.traineddata.gz",
   });
 
   // Versão do build: vai como ?v= nos CSS e JS para o navegador não usar arquivos antigos do cache.
