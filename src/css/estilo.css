@@ -855,3 +855,5 @@ summary { padding: 0.15rem 0; }
 .acoes { align-items: center; row-gap: var(--espaco-2); }
 .resultado { padding-bottom: var(--espaco-3); }
 .resultado .selos { margin-top: var(--espaco-1); }
+
+.botao-ver[hidden] { display: none; }
