@@ -255,6 +255,7 @@
     if (S.saidas) return;
     const f = F();
     if (!S.arq.length) return palcoVazio();
+    if (f.estagio === "custom") return f.palco();
     if (f.estagio === "arquivos") return palcoArquivos();
     if (f.estagio === "selecao") return palcoSelecao(f);
     if (f.estagio === "organizar") return palcoOrganizar();
@@ -434,15 +435,30 @@
   }
 
   // Fotos podem ter orientação gravada (EXIF): passar pelo canvas já a aplica. PNG é mantido sem perdas.
-  async function imagemParaBytes(a) {
+  async function imagemParaBytes(a, filtro) {
     const bmp = await createImageBitmap(a.file, { imageOrientation: "from-image" }), png = a.file.type === "image/png", g = a.rot || 0;
     const cv = document.createElement("canvas"); const troca = g % 180 !== 0;
     cv.width = troca ? bmp.height : bmp.width; cv.height = troca ? bmp.width : bmp.height;
     const cx = cv.getContext("2d");
     if (!png) { cx.fillStyle = "#fff"; cx.fillRect(0, 0, cv.width, cv.height); }
     cx.translate(cv.width / 2, cv.height / 2); cx.rotate(g * Math.PI / 180); cx.drawImage(bmp, -bmp.width / 2, -bmp.height / 2);
-    const blob = await new Promise((r) => cv.toBlob(r, png ? "image/png" : "image/jpeg", 0.95));
-    return { dados: new Uint8Array(await blob.arrayBuffer()), tipo: png ? "png" : "jpg" };
+    if (filtro === "cinza" || filtro === "docs") tratar(cx, cv, filtro === "docs");
+    const blob = await new Promise((r) => cv.toBlob(r, png && !filtro ? "image/png" : "image/jpeg", 0.95));
+    return { dados: new Uint8Array(await blob.arrayBuffer()), tipo: png && !filtro ? "png" : "jpg" };
+  }
+  // Cinza ou "documento": ajusta níveis para o papel ficar branco e o texto escuro.
+  function tratar(cx, cv, docs) {
+    const im = cx.getImageData(0, 0, cv.width, cv.height), d = im.data, n = d.length / 4, h = new Uint32Array(256);
+    for (let i = 0; i < n; i++) { const g = (d[i * 4] * 0.299 + d[i * 4 + 1] * 0.587 + d[i * 4 + 2] * 0.114) | 0; d[i * 4] = g; h[g]++; }
+    let lo = 0, hi = 255;
+    if (docs) {
+      let ac = 0; for (let v = 0; v < 256; v++) { ac += h[v]; if (ac >= n * 0.01) { lo = v; break; } }
+      ac = 0; for (let v = 0; v < 256; v++) { ac += h[v]; if (ac >= n * 0.6) { hi = v; break; } }
+      if (hi - lo < 40) { lo = Math.max(0, hi - 120); }
+    }
+    const k = 255 / Math.max(1, hi - lo);
+    for (let i = 0; i < n; i++) { const v = Math.max(0, Math.min(255, ((d[i * 4] - lo) * k) | 0)); d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v; d[i * 4 + 3] = 255; }
+    cx.putImageData(im, 0, 0);
   }
 
   // ---------- Resumo, opções e ação ----------
@@ -458,6 +474,7 @@
     const f = F();
     opcoesEl.innerHTML = S.arq.length && f.opcoes ? f.opcoes() : (S.arq.length ? "" : `<p class="est-dica">${esc(cardDe(S.id).dataset.desc || "")}</p>`);
     atualizarResumo();
+    if (S.arq.length && f.aposOpcoes) f.aposOpcoes();
   }
   function mensagem(t, erro) { statusEl.textContent = t || ""; statusEl.className = "est-status" + (erro ? " erro" : ""); }
 
@@ -521,7 +538,9 @@
       S.o = f.padrao ? f.padrao() : {}; S.sel = new Set(); S.rot = {}; S.previa = 0; S.sobre = null;
       if (f.estagio === "organizar" && S.arq.length) S.org = seq(0, total() - 1).map((i) => ({ origem: i, rot: 0 }));
     }
+    if (f.estagio === "custom" && f.multi && S.arq.length > 2) S.arq = S.arq.slice(-2);
     renderOpcoes(); atualizarPalco();
+    if (f.depois) f.depois();
   }
   async function adicionar(lista) {
     const f = F(), arr = [...lista];
@@ -534,7 +553,7 @@
       const novos = [];
       for (const file of f.multi ? bons : bons.slice(0, 1)) {
         const a = { id: ++S.uid, file, rot: 0 };
-        if (L) { try { a.buf = new Uint8Array(await file.arrayBuffer()); a.paginas = await N.paginasDe(L, a.buf); } catch (e) { falha = `${file.name}: ${e.message}`; continue; } }
+        if (L) { try { a.buf = new Uint8Array(await file.arrayBuffer()); a.paginas = await (f.paginasDe ? f.paginasDe(L, a.buf) : N.paginasDe(L, a.buf)); } catch (e) { falha = `${file.name}: ${e.message}`; continue; } }
         else a.url = URL.createObjectURL(file);
         novos.push(a);
       }
@@ -600,6 +619,12 @@
     try { history.replaceState(null, "", location.pathname); } catch (e) {}
     if (cardAntes) cardAntes.focus({ preventScroll: true });
   }
+
+  window.KPEstudio = {
+    S, N, FERR, $, el, esc, seq, pl, campo, seg, faixa, botao, mini, txtBtn, pdf, base, total,
+    lib, pdfjs, docDe, miniatura, imagemParaBytes, mensagem, atualizarResumo, atualizarPalco, renderOpcoes,
+    get palco() { return palco; }, get lateral() { return lateral; }, get entrada() { return entrada; },
+  };
 
   document.addEventListener("DOMContentLoaded", () => {
     const cards = document.querySelectorAll(".pdf-card"); if (!cards.length) return;
