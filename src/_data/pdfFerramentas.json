@@ -62,6 +62,36 @@
     "titulo": "Recortar PDF",
     "desc": "Corte as margens de todas as páginas, em milímetros.",
     "icone": "⛶"
+   },
+   {
+    "id": "editar",
+    "titulo": "Editar PDF",
+    "desc": "Insira texto, imagens e retângulos sobre as páginas.",
+    "icone": "✎"
+   },
+   {
+    "id": "assinar",
+    "titulo": "Assinar PDF",
+    "desc": "Desenhe ou envie sua assinatura e posicione no documento.",
+    "icone": "✍"
+   },
+   {
+    "id": "formularios",
+    "titulo": "Formulários PDF",
+    "desc": "Preencha os campos de formulários que já existem no PDF.",
+    "icone": "☑"
+   },
+   {
+    "id": "ocultar",
+    "titulo": "Ocultar PDF",
+    "desc": "Tarje trechos sensíveis de forma definitiva (a página vira imagem).",
+    "icone": "▬"
+   },
+   {
+    "id": "comparar",
+    "titulo": "Comparar PDF",
+    "desc": "Compare o texto de dois PDFs e veja o que mudou.",
+    "icone": "⇄"
    }
   ]
  },
@@ -74,6 +104,12 @@
     "titulo": "JPG para PDF",
     "desc": "Transforme fotos e imagens (JPG, PNG, WebP) em um único PDF.",
     "icone": "▣"
+   },
+   {
+    "id": "digitalizar",
+    "titulo": "Digitalizar para PDF",
+    "desc": "Tire fotos ou escolha imagens e gere um PDF com cara de scanner.",
+    "icone": "⎙"
    }
   ]
  },
@@ -86,6 +122,36 @@
     "titulo": "PDF para JPG",
     "desc": "Salve cada página como imagem JPG ou PNG, em até 300 dpi.",
     "icone": "▤"
+   },
+   {
+    "id": "pdf-para-md",
+    "titulo": "PDF para Markdown",
+    "desc": "Extraia o texto com títulos, listas e parágrafos em .md.",
+    "icone": "M↓"
+   }
+  ]
+ },
+ {
+  "grupo": "Otimizar PDF",
+  "classe": "org",
+  "itens": [
+   {
+    "id": "comprimir",
+    "titulo": "Comprimir PDF",
+    "desc": "Reduza o tamanho recomprimindo as imagens do arquivo.",
+    "icone": "⇲"
+   },
+   {
+    "id": "ocr",
+    "titulo": "OCR PDF",
+    "desc": "Torne pesquisável o texto de PDFs escaneados (Português e Inglês).",
+    "icone": "⌕"
+   },
+   {
+    "id": "reparar",
+    "titulo": "Reparar PDF",
+    "desc": "Reconstrua a estrutura de arquivos que não abrem direito.",
+    "icone": "⚒"
    }
   ]
  }
