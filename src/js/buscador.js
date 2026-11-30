@@ -1412,8 +1412,35 @@ if (typeof document !== "undefined") {
       return b;
     }
 
+    // Cartão de métricas de uma obra só, ao lado do resultado (mesmas definições do quadro geral, aplicadas a 1 obra).
+    function cartaoMetricasObra(r) {
+      const m = calcularMetricas([r], new Date().getFullYear(), r.fontes && r.fontes.length ? r.fontes : fontesAtuais);
+      const aside = el("aside", "resultado-metricas");
+      aside.setAttribute("aria-label", "Métricas desta obra");
+      aside.appendChild(el("h4", "", "Métricas da obra"));
+      const dl = el("dl");
+      const linhas = [
+        ["Citações", m.semDado ? "—" : nf.format(m.citacoes)],
+        ["Citações por ano", m.semDado || m.citPorAno === null ? "—" : nfM.format(m.citPorAno)],
+        ["Citações por autor", m.semDado ? "—" : nfM.format(m.citPorAutor)],
+        ["Autores", nf.format(r.autores.length)],
+        ["Ano", m.anoMin ? String(m.anoMin) : "—"],
+        ["Idade (anos)", m.anosCitacao ? nf.format(m.anosCitacao) : "—"],
+      ];
+      for (const [k, v] of linhas) {
+        const d = el("div");
+        d.appendChild(el("dt", "", k));
+        d.appendChild(el("dd", "", v));
+        dl.appendChild(d);
+      }
+      aside.appendChild(dl);
+      if (m.semDado) aside.appendChild(el("p", "resultado-metricas-nota", "As bases consultadas não informam citações."));
+      return aside;
+    }
+
     function cartao(r) {
       const li = el("li", "resultado cartao");
+      const corpo = el("div", "resultado-corpo");
       const chaveSel = chaveResultado(r);
       const sel = el("label", "selecionar");
       const caixa = el("input");
@@ -1424,19 +1451,19 @@ if (typeof document !== "undefined") {
         atualizarLote();
       });
       sel.append(caixa, " Selecionar");
-      li.appendChild(sel);
+      corpo.appendChild(sel);
       const h = el("h3");
       if (r.url) {
         const a = el("a", "", r.titulo);
         a.href = r.url; a.target = "_blank"; a.rel = "noopener noreferrer";
         h.appendChild(a);
       } else h.textContent = r.titulo;
-      li.appendChild(h);
+      corpo.appendChild(h);
 
       const nomes = r.autores.slice(0, 6).map((a) => a.nome);
       const autoria = nomes.join("; ") + (r.autores.length > 6 ? " et al." : "");
       const meta = [autoria, r.fonte, r.ano].filter(Boolean).join(" · ");
-      if (meta) li.appendChild(el("p", "meta", meta));
+      if (meta) corpo.appendChild(el("p", "meta", meta));
 
       const selos = el("p", "selos");
       if (r.fontes) selos.appendChild(el("span", "selo selo-fonte", r.fontes.map((f) => NOMES_FONTE[f]).join(" + ")));
@@ -1450,14 +1477,14 @@ if (typeof document !== "undefined") {
           selos.appendChild(a);
         } else selos.appendChild(el("span", "selo selo-aberto", "Acesso aberto"));
       }
-      li.appendChild(selos);
+      corpo.appendChild(selos);
 
       if (r.resumo) {
         const d = el("details", "resumo");
         const s = el("summary", "", "Resumo");
         d.appendChild(s);
         d.appendChild(el("p", "", r.resumo));
-        li.appendChild(d);
+        corpo.appendChild(d);
       }
 
       const acoes = el("div", "acoes");
@@ -1488,8 +1515,10 @@ if (typeof document !== "undefined") {
         a.href = l.url; a.target = "_blank"; a.rel = "noopener noreferrer";
         acoes.appendChild(a);
       }
-      li.appendChild(acoes);
-      li.appendChild(blocoAbnt);
+      corpo.appendChild(acoes);
+      corpo.appendChild(blocoAbnt);
+      li.appendChild(corpo);
+      li.appendChild(cartaoMetricasObra(r));
       return li;
     }
 
