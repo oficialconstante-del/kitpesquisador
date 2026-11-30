@@ -884,7 +884,7 @@ if (typeof document !== "undefined") {
         const ini = (p.pag - 1) * POR_PAGINA + 1;
         const ignorados = filtrosIgnorados(p);
         let msg = `${nf.format(totalReal)} resultados no ${NOMES_FONTE[p.fonte]}. Mostrando ${nf.format(ini)}–${nf.format(ini + resultados.length - 1)}.`;
-        if (totalReal > total) msg += ` O Semantic Scholar só pagina os ${nf.format(MAX_REGISTROS_S2)} primeiros; refine a busca para ver outros.`;
+        if (totalReal > total) msg += ` O ${NOMES_FONTE[p.fonte]} só permite navegar pelos ${nf.format(maxRegistros(p.fonte))} primeiros; refine a busca para ver outros.`;
         if (ignorados.length) msg += ` Filtros ignorados nesta fonte: ${ignorados.join(", ")}.`;
         mostrarMensagem(msg, "");
         for (const r of resultados) lista.appendChild(cartao(r));
@@ -903,12 +903,33 @@ if (typeof document !== "undefined") {
         return { total: Math.min(d.total || 0, MAX_REGISTROS_S2), totalReal: d.total || 0, resultados: (d.data || []).map(normalizarSemantic) };
       }
       const url = fonte === "crossref" ? urlCrossref(q, baseCrossref, hoje) : urlOpenAlex(q, baseOpenAlex, chave, hoje);
-      const r = await fetch(url, { signal: ctl.signal });
-      if (!r.ok) { const e = new Error("http"); e.status = r.status; throw e; }
+      let r;
+      for (let tentativa = 0; ; tentativa++) {
+        r = await fetch(url, { signal: ctl.signal });
+        if (r.ok) break;
+        const e = new Error("http");
+        e.status = r.status;
+        // O OpenAlex diz no corpo da resposta se o limite é temporário e quantos segundos esperar.
+        try {
+          const corpo = await r.json();
+          e.temporario = /temporar/i.test(corpo.message || "");
+          e.espera = Number(corpo.retryAfter) || 0;
+        } catch (x) { /* corpo não é JSON */ }
+        if (fonte === "openalex" && r.status === 429 && e.temporario && !silencioso && tentativa === 0 && e.espera > 0 && e.espera <= 40) {
+          for (let s = e.espera; s > 0; s--) {
+            if (!silencioso) mostrarMensagem(`O OpenAlex está sobrecarregado e pediu uma pausa. Tentando de novo em ${s} s…`, "");
+            await esperar(1000, ctl);
+          }
+          continue;
+        }
+        throw e;
+      }
       const d = await r.json();
       if (fonte === "crossref") {
         const t = d.message["total-results"] || 0;
-        return { total: Math.min(t, MAX_REGISTROS), totalReal: t, resultados: (d.message.items || []).map(normalizarCrossref) };
+        // Pareceres de revisão por pares não são obras citáveis: ficam de fora.
+        const itens = (d.message.items || []).filter((it) => it.type !== "peer-review");
+        return { total: Math.min(t, MAX_REGISTROS), totalReal: t, resultados: itens.map(normalizarCrossref) };
       }
       const t = (d.meta && d.meta.count) || 0;
       return { total: Math.min(t, MAX_REGISTROS), totalReal: t, resultados: (d.results || []).map(normalizarOpenAlex) };
@@ -917,6 +938,9 @@ if (typeof document !== "undefined") {
     function mensagemErro(fonte, e) {
       if (fonte === "semantic" && (e.status === 429 || !e.status)) {
         return "O Semantic Scholar recusou a consulta agora: o limite gratuito é dividido entre todos os usuários da internet e estava esgotado (ou a conexão falhou). Espere alguns segundos e busque de novo, ou use outra fonte.";
+      }
+      if (fonte === "openalex" && e.status === 429 && e.temporario) {
+        return `O OpenAlex está limitando por alguns instantes as buscas feitas sem chave, por excesso de uso.${e.espera ? ` Tente de novo em cerca de ${e.espera} segundos,` : " Tente de novo em instantes,"} use outra fonte ou coloque uma chave gratuita do OpenAlex em "Opções avançadas".`;
       }
       if (fonte === "openalex" && (e.status === 429 || e.status === 403)) {
         return "O limite gratuito diário do OpenAlex para a sua rede foi atingido. Você pode tentar o Crossref, voltar amanhã ou colocar uma chave gratuita do OpenAlex em \"Opções avançadas\".";
@@ -948,7 +972,7 @@ if (typeof document !== "undefined") {
         return;
       }
       const contagens = ok.map((o) => `${NOMES_FONTE[o.fonte]} (${nf.format(o.totalReal)})`);
-      let msg = `Busca combinada em ${juntarNomes(contagens)}. Página ${nf.format(p.pag)}: ${nf.format(mescla.length)} obras, sem repetições.`;
+      let msg = `Busca combinada em ${juntarNomes(contagens)}. Página ${nf.format(p.pag)}: ${nf.format(mescla.length)} ${mescla.length === 1 ? "obra" : "obras"}, sem repetições.`;
       const ign = ok.map((o) => o.fonte)
         .map((f) => { const x = filtrosIgnorados({ ...p, fonte: f }); return x.length ? `no ${NOMES_FONTE[f]}, ${x.join(", ")}` : ""; })
         .filter(Boolean);
