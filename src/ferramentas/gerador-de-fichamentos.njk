@@ -18,8 +18,8 @@ scripts:
   <div class="fi-cab">
     <h2 id="fi-meus">Meus fichamentos <span id="fi-contagem" class="fl-meta"></span></h2>
     <div class="acoes">
-      <button type="button" id="fi-novo" class="botao">Novo fichamento</button>
-      <button type="button" id="fi-backup" class="botao botao-secundario">Baixar backup (.json)</button>
+      <button type="button" id="fi-novo" data-goatcounter-click="fichamento-novo" class="botao">Novo fichamento</button>
+      <button type="button" id="fi-backup" data-goatcounter-click="fichamento-backup" class="botao botao-secundario">Baixar backup (.json)</button>
       <label class="botao botao-secundario rotulo-arquivo">Importar backup<input type="file" id="fi-importar" accept=".json,application/json"></label>
     </div>
   </div>
@@ -167,11 +167,11 @@ scripts:
 <section class="cartao ferramenta" aria-labelledby="fi-previa-t">
   <h2 id="fi-previa-t">Prévia do fichamento</h2>
   <div class="acoes">
-    <button type="button" id="fi-copiar" class="botao">Copiar</button>
-    <button type="button" id="fi-word" class="botao botao-secundario">Baixar Word (.doc)</button>
-    <button type="button" id="fi-imprimir" class="botao botao-secundario">Imprimir ou salvar em PDF</button>
-    <button type="button" id="fi-md" class="botao botao-secundario">Markdown (.md)</button>
-    <button type="button" id="fi-txt" class="botao botao-secundario">Texto (.txt)</button>
+    <button type="button" id="fi-copiar" data-goatcounter-click="fichamento-copiar" class="botao">Copiar</button>
+    <button type="button" id="fi-word" data-goatcounter-click="fichamento-word" class="botao botao-secundario">Baixar Word (.doc)</button>
+    <button type="button" id="fi-imprimir" data-goatcounter-click="fichamento-imprimir" class="botao botao-secundario">Imprimir ou salvar em PDF</button>
+    <button type="button" id="fi-md" data-goatcounter-click="fichamento-md" class="botao botao-secundario">Markdown (.md)</button>
+    <button type="button" id="fi-txt" data-goatcounter-click="fichamento-txt" class="botao botao-secundario">Texto (.txt)</button>
   </div>
   <div id="fi-previa" class="ficha-doc" aria-live="off"></div>
   <p class="aviso">O arquivo .doc é aberto pelo Word, LibreOffice e Google Docs (fonte Times New Roman 12, espaçamento 1,5, margens ABNT e recuo de 4 cm nas citações longas). No PDF, escolha "Salvar como PDF" na janela de impressão.</p>
