@@ -679,3 +679,46 @@ summary { padding: 0.15rem 0; }
   .linha-busca .botao { width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* ==========================================================================
+   Ferramentas de pesquisa: citações, conversor de referências e busca booleana
+   ========================================================================== */
+/* Quantidade ímpar de cartões: o último ocupa a largura toda, mantendo a simetria */
+.grade-cartoes > .cartao:last-child:nth-child(odd) { grid-column: 1 / -1; }
+
+.ferramenta textarea.mono, .busca-codigo { font-family: var(--fonte-mono); font-size: 0.92rem; line-height: 1.5; }
+.lista-avisos { list-style: none; margin: var(--espaco-3) 0; }
+.lista-avisos li + li { margin-top: var(--espaco-1); }
+.selo-aviso { background: var(--cor-fundo-suave); color: var(--cor-alerta); border: 1px solid var(--cor-borda); }
+
+/* Formatador de citações */
+.citacao-saida {
+  background: var(--cor-superficie); border: 1px solid var(--cor-borda); border-left: 4px solid var(--cor-primaria);
+  border-radius: var(--raio); box-shadow: var(--sombra-suave); padding: 1.25rem 1.5rem; min-height: 5rem;
+  line-height: 1.6; overflow-wrap: anywhere; color: var(--cor-texto-suave);
+}
+.citacao-saida p { margin: 0; color: var(--cor-texto); }
+.citacao-saida p + p { margin-top: var(--espaco-2); }
+.citacao-saida .citacao-longa { margin-left: min(4cm, 25%); font-size: 0.92rem; line-height: 1.35; }
+.grade-form.apud { margin-top: 0; padding: 1rem 1.25rem; background: var(--cor-fundo-suave); border-radius: var(--raio); }
+
+/* Conversor de referências */
+.lista-convertida { margin: var(--espaco-3) 0; }
+.lista-convertida .ref-notas { display: block; margin-top: var(--espaco-1); }
+.rotulo-arquivo { padding: 0 1.4rem; min-height: var(--altura-campo); }
+
+/* Construtor de busca booleana */
+.conceitos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.1rem 1.5rem; margin: var(--espaco-3) 0; }
+.conceito-topo { display: flex; align-items: center; justify-content: space-between; gap: var(--espaco-2); margin-bottom: var(--espaco-1); }
+.conceito-topo label { margin: 0; }
+.grade-busca { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; margin: var(--espaco-3) 0; }
+.busca-card { display: flex; flex-direction: column; padding: 1.25rem 1.5rem; }
+.busca-card h3 { margin-top: 0; }
+.busca-card .linha-controles { margin: var(--espaco-2) 0 0; margin-top: auto; padding-top: var(--espaco-2); }
+.busca-codigo {
+  margin: 0 0 var(--espaco-2); padding: 0.75rem 1rem; background: var(--cor-fundo-suave); border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-pequeno); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--cor-texto);
+}
+@media (max-width: 40rem) {
+  .conceitos, .grade-busca { grid-template-columns: minmax(0, 1fr); }
+}
