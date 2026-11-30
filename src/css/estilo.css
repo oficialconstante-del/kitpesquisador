@@ -845,3 +845,13 @@ summary { padding: 0.15rem 0; }
   .marca small { font-size: 0.6rem; letter-spacing: 0.12em; }
   .menu a { padding: 0.35rem 0.65rem; font-size: 0.72rem; }
 }
+
+/* Botão verde de download de PDF e acabamento dos cartões de resultado */
+:root { --cor-pdf: #1f7a4d; --cor-pdf-hover: #176540; }
+.botao.botao-pdf { background: var(--cor-pdf); border-color: var(--cor-pdf); color: #fff; font-weight: 600; }
+.botao.botao-pdf:hover:not(:disabled) { background: var(--cor-pdf-hover); border-color: var(--cor-pdf-hover); color: #fff; }
+.botao.botao-pdf:disabled { opacity: 0.8; cursor: progress; }
+.botao-pdf[hidden] { display: none; }
+.acoes { align-items: center; row-gap: var(--espaco-2); }
+.resultado { padding-bottom: var(--espaco-3); }
+.resultado .selos { margin-top: var(--espaco-1); }
