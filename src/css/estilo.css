@@ -1126,3 +1126,5 @@ html.est-aberto { overflow: hidden; }
 .progresso-trilho { height: 0.6rem; border-radius: 999px; background: var(--cor-borda); overflow: hidden; }
 .progresso-barra { height: 100%; width: 0; border-radius: 999px; background: var(--cor-primaria); transition: width 0.25s ease; }
 @media (prefers-reduced-motion: reduce) { .progresso-barra { transition: none; } }
+
+.ref-abnt { margin: var(--espaco-2) 0 0; padding: var(--espaco-2) var(--espaco-3); border-left: 3px solid var(--cor-primaria); background: var(--cor-fundo-suave); border-radius: var(--raio-pequeno); font-size: 0.92rem; line-height: 1.5; user-select: all; overflow-wrap: anywhere; }
