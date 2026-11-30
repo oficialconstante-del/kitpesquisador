@@ -1,21 +1,29 @@
 ---
 layout: base.njk
 titulo: "Sobre o site"
-descricao: "Quem faz o site, por que ele existe e como as ferramentas são mantidas."
+descricao: "Quem faz o Kit Pesquisador, por que ele existe e como as ferramentas funcionam."
 permalink: /sobre/
 ---
 <h1>Sobre</h1>
 <div class="texto">
-  <p>O <strong>{{ site.nome }}</strong> reúne ferramentas gratuitas para estudantes e pesquisadores. Ele foi criado por {{ site.autor }}, estudante e pesquisador da área de História, com interesse em lógica, filosofia analítica da ciência e epistemologia.</p>
-  <p>{# TODO: reescreva este parágrafo com sua formação, instituição e link do Lattes. Autoria identificável ajuda a confiança do leitor e a análise do AdSense. #}As ferramentas nasceram de necessidades reais do dia a dia da escrita acadêmica: contar palavras de um resumo, calcular médias, formatar normas.</p>
+  <p>O <strong>{{ site.nome }}</strong> reúne um buscador acadêmico e ferramentas gratuitas para estudantes e pesquisadores: geradores de referências e de fichamentos, contador de palavras, calculadora de média e um guia de fontes de pesquisa legais e de acesso aberto.</p>
+
+  <h2>Quem faz o site</h2>
+  <p>O site é criado e mantido por <strong>{{ site.autor }}</strong>, doutorando em História pela Universidade Federal de Santa Catarina (UFSC), onde também fez o mestrado em História (2024). É graduado em História pela Universidade Regional de Blumenau (FURB, 2020) e atuou como professor na educação básica.</p>
+  <p>Pesquisa História Antiga, com ênfase em Assiriologia e na antiga Ásia Ocidental, além de Epistemologia, Lógica, Teoria da História e Historiografia. Sua tese investiga as epistemologias antigas na escrita da história sumero-acadiana. Participa do Laboratório Blumenauense de Estudos Antigos e Medievais (LABEAM), do MITHRA – Laboratório de História Antiga Global e do Humanitas – Núcleo de pesquisa em epistemologias, práticas e saberes interdisciplinares.</p>
+  <p>Currículo completo: <a href="http://lattes.cnpq.br/1589636351660236" rel="noopener noreferrer">Plataforma Lattes</a> · <a href="https://orcid.org/0009-0001-5398-1071" rel="noopener noreferrer">ORCID</a>.</p>
+
+  <h2>Por que o site existe</h2>
+  <p>As ferramentas nasceram de necessidades reais da escrita acadêmica: encontrar literatura em várias bases ao mesmo tempo, formatar referências e citações, organizar leituras em fichamentos e conferir limites de palavras. A proposta é oferecer isso de graça, sem cadastro e com explicações que ajudem a entender as normas, não só a aplicá-las.</p>
 
   <h2>Como o site funciona</h2>
   <ul>
     <li>As ferramentas são gratuitas e não exigem cadastro.</li>
-    <li>O processamento acontece no navegador. O que você digita não é enviado a nenhum servidor.</li>
-    <li>O buscador consulta bases abertas (OpenAlex e Crossref) e abre links para outras bases, como o Google Acadêmico e o SciELO.</li>
+    <li>O processamento acontece no seu navegador. O que você digita não é enviado ao Kit Pesquisador, e as listas de referências e os fichamentos ficam salvos só no seu navegador.</li>
+    <li>O buscador consulta bases abertas (OpenAlex, Crossref e Semantic Scholar) diretamente do seu navegador e abre a mesma busca em outras bases, como o Google Acadêmico e o SciELO.</li>
+    <li>As referências e citações seguem as normas indicadas em cada ferramenta (ABNT NBR 6023 e NBR 10520, APA, MLA e Chicago), mas são rascunhos: confira sempre antes de entregar um trabalho.</li>
   </ul>
 
   <h2>Correções e sugestões</h2>
-  <p>Encontrou um erro ou quer sugerir uma ferramenta? Escreva pela página de <a href="/contato/">contato</a>.</p>
+  <p>Encontrou um erro ou quer sugerir uma ferramenta? Escreva para <a href="mailto:{{ site.email }}">{{ site.email }}</a> ou use a página de <a href="/contato/">contato</a>.</p>
 </div>
