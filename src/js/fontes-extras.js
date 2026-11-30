@@ -1,0 +1,512 @@
+/* Fontes adicionais do buscador do Kit Pesquisador: BDTD, DOAJ, HAL, OpenAIRE, Europe PMC
+   (que inclui o PubMed), DataCite e Zenodo. Todas são consultadas direto do navegador do visitante.
+   Cada fonte tem: montagem da URL, extração da resposta e normalização para o formato comum de resultado.
+   Fica num arquivo próprio, dentro de uma função, para não colidir com nomes do buscador.js. */
+(function (raiz) {
+  "use strict";
+
+  const POR_PAGINA = 25;
+  const enc = encodeURIComponent;
+
+  /* ---------- utilidades ---------- */
+
+  const seguro = (u) => (typeof u === "string" && /^https?:\/\//i.test(u.trim()) ? u.trim() : "");
+  const doiLimpo = (d) => (d ? String(d).trim().replace(/^https?:\/\/(dx\.)?doi\.org\//i, "") : "");
+  const primeiro = (v) => (Array.isArray(v) ? v[0] : v);
+  const ano = (v) => {
+    const m = /\b(\d{4})\b/.exec(String(v || ""));
+    return m ? Number(m[1]) : null;
+  };
+  // Resumos vêm, às vezes, com marcação HTML.
+  const semHtml = (t) =>
+    String(t || "")
+      .replace(/<[^>]*>/g, " ")
+      .replace(/&nbsp;/g, " ")
+      .replace(/&amp;/g, "&")
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/\s+/g, " ")
+      .trim();
+
+  // "Sobrenome, Nome" vira { nome: "Nome Sobrenome", dado, sobrenome }; sem vírgula, só o nome.
+  function autorVirgula(s) {
+    const t = String(s || "").trim();
+    if (!t) return null;
+    const i = t.indexOf(",");
+    if (i < 0) return { nome: t };
+    const sobrenome = t.slice(0, i).trim();
+    const dado = t.slice(i + 1).trim();
+    if (!sobrenome || !dado) return { nome: (dado || sobrenome) };
+    return { nome: `${dado} ${sobrenome}`, dado, sobrenome };
+  }
+  const autores = (lista) => (lista || []).map(autorVirgula).filter(Boolean);
+
+  // Intervalo de anos para filtros com colchetes; `aberto` é o símbolo de "sem limite".
+  const faixa = (p, aberto, fmt) => `[${p.de ? fmt(p.de, "de") : aberto} TO ${p.ate ? fmt(p.ate, "ate") : aberto}]`;
+  const soAno = (a) => String(a);
+
+  const ISO3 = { pt: "por", en: "eng", es: "spa", fr: "fra", de: "deu", it: "ita" };
+  const NOME_IDIOMA = { pt: "Portuguese", en: "English", es: "Spanish", fr: "French", de: "German", it: "Italian" };
+
+  /* ---------- BDTD (teses e dissertações brasileiras) ---------- */
+
+  const bdtd = {
+    valor: "bdtd",
+    rotulo: "BDTD",
+    dica: "teses e dissertações do Brasil",
+    max: 10000,
+    suporte: ["idioma", "br", "ord", "oa"],
+    // Só tem teses e dissertações: outro tipo não retorna nada.
+    ignorados(p) {
+      const l = [];
+      if (p.area) l.push("área");
+      if (p.ord === "citacoes") l.push("ordenação");
+      return l;
+    },
+    url(p, base) {
+      if (p.tipo && p.tipo !== "tese") return null;
+      const partes = [`lookfor=${enc(p.q)}`, "type=AllFields", `limit=${POR_PAGINA}`, `page=${p.pag}`];
+      if (p.de || p.ate) partes.push(`filter%5B%5D=${enc(`publishDate:"${faixa(p, "*", soAno)}"`)}`);
+      if (p.idioma && ISO3[p.idioma]) partes.push(`filter%5B%5D=${enc(`language:"${ISO3[p.idioma]}"`)}`);
+      const ordem = { recentes: "year", antigos: "year asc" }[p.ord];
+      if (ordem) partes.push(`sort=${enc(ordem)}`);
+      for (const f of ["id", "title", "authors", "publicationDates", "languages", "urls", "institutions", "formats"]) partes.push(`field%5B%5D=${f}`);
+      return `${base.replace(/\/$/, "")}/vufind/api/v1/search?${partes.join("&")}`;
+    },
+    extrair(d) {
+      return { total: (d && d.resultCount) || 0, itens: (d && d.records) || [] };
+    },
+    normalizar(it) {
+      const prim = (it.authors && it.authors.primary) || {};
+      const url = seguro(it.urls && it.urls[0] && it.urls[0].url);
+      const dissertacao = (it.formats || []).includes("masterThesis");
+      return {
+        id: it.id,
+        titulo: String(it.title || "").trim() || "(sem título)",
+        autores: autores(Object.keys(prim)),
+        fonte: (it.institutions && it.institutions[0]) || "",
+        ano: ano(primeiro(it.publicationDates)),
+        tipo: "Tese/Dissertação",
+        subtipo: dissertacao ? "Dissertação" : "Tese",
+        idioma: primeiro(it.languages) || "",
+        doi: "",
+        url,
+        urlPagina: it.id ? `https://bdtd.ibict.br/vufind/Record/${enc(it.id)}` : url,
+        urlAberta: url,
+        aberto: true,
+        citacoes: 0,
+        resumo: "",
+        volume: "",
+        numero: "",
+        paginas: "",
+      };
+    },
+  };
+
+  /* ---------- DOAJ (periódicos de acesso aberto) ---------- */
+
+  const doaj = {
+    valor: "doaj",
+    rotulo: "DOAJ",
+    dica: "periódicos de acesso aberto",
+    max: 1000,
+    suporte: ["idioma", "oa"],
+    ignorados(p) {
+      const l = [];
+      if (p.area) l.push("área");
+      if (p.br) l.push("instituição no Brasil");
+      if (p.ord !== "relevancia") l.push("ordenação");
+      return l;
+    },
+    url(p, base) {
+      if (p.tipo && p.tipo !== "artigo") return null; // só artigos
+      let q = `(${p.q})`;
+      if (p.de || p.ate) q += ` AND bibjson.year:${faixa(p, "*", soAno)}`;
+      if (p.idioma) q += ` AND bibjson.journal.language:${p.idioma.toUpperCase()}`;
+      return `${base.replace(/\/$/, "")}/api/search/articles/${enc(q)}?pageSize=${POR_PAGINA}&page=${p.pag}`;
+    },
+    extrair(d) {
+      return { total: (d && d.total) || 0, itens: (d && d.results) || [] };
+    },
+    normalizar(it) {
+      const b = it.bibjson || {};
+      const ids = b.identifier || [];
+      const doi = doiLimpo((ids.find((x) => x.type === "doi") || {}).id);
+      const texto = (b.link || []).find((l) => l.type === "fulltext");
+      const url = seguro(texto && texto.url) || seguro(b.link && b.link[0] && b.link[0].url);
+      const pag = b.start_page && b.end_page ? `${b.start_page}-${b.end_page}` : b.start_page || "";
+      return {
+        id: it.id,
+        titulo: String(b.title || "").trim() || "(sem título)",
+        autores: (b.author || []).map((a) => autorVirgula(a && a.name)).filter(Boolean),
+        fonte: (b.journal && b.journal.title) || "",
+        ano: ano(b.year),
+        tipo: "Artigo",
+        idioma: "",
+        doi,
+        url: doi ? `https://doi.org/${doi}` : url,
+        urlPagina: it.id ? `https://doaj.org/article/${enc(it.id)}` : url,
+        urlAberta: url,
+        aberto: true,
+        citacoes: 0,
+        resumo: semHtml(b.abstract),
+        volume: (b.journal && b.journal.volume) || "",
+        numero: (b.journal && b.journal.number) || "",
+        paginas: pag,
+      };
+    },
+  };
+
+  /* ---------- HAL (arquivo aberto francês) ---------- */
+
+  const TIPOS_HAL = { artigo: "ART", livro: "OUV", capitulo: "COUV", tese: "(THESE OR HDR)" };
+  const CAMPOS_HAL = "docid,title_s,authFullName_s,producedDateY_i,doiId_s,uri_s,abstract_s,docType_s,language_s,journalTitle_s,fileMain_s,openAccess_bool,volume_s,issue_s,page_s,bookTitle_s";
+  const ROTULO_HAL = { ART: "Artigo", OUV: "Livro", COUV: "Capítulo", THESE: "Tese/Dissertação", HDR: "Tese/Dissertação" };
+
+  const hal = {
+    valor: "hal",
+    rotulo: "HAL",
+    dica: "arquivo aberto francês",
+    max: 10000,
+    suporte: ["idioma", "oa", "ord"],
+    ignorados(p) {
+      const l = [];
+      if (p.area) l.push("área");
+      if (p.br) l.push("instituição no Brasil");
+      if (p.tipo && !TIPOS_HAL[p.tipo]) l.push("tipo");
+      if (p.ord === "citacoes") l.push("ordenação");
+      return l;
+    },
+    url(p, base) {
+      const partes = [`q=${enc(p.q)}`, "wt=json", `rows=${POR_PAGINA}`, `start=${(p.pag - 1) * POR_PAGINA}`, `fl=${enc(CAMPOS_HAL)}`];
+      if (p.de || p.ate) partes.push(`fq=${enc(`producedDateY_i:${faixa(p, "*", soAno)}`)}`);
+      if (p.idioma) partes.push(`fq=${enc(`language_s:${p.idioma}`)}`);
+      if (p.oa) partes.push(`fq=${enc("openAccess_bool:true")}`);
+      if (p.tipo && TIPOS_HAL[p.tipo]) partes.push(`fq=${enc(`docType_s:${TIPOS_HAL[p.tipo]}`)}`);
+      const ordem = { recentes: "producedDateY_i desc", antigos: "producedDateY_i asc" }[p.ord];
+      if (ordem) partes.push(`sort=${enc(ordem)}`);
+      return `${base.replace(/\/$/, "")}/search/?${partes.join("&")}`;
+    },
+    extrair(d) {
+      const r = (d && d.response) || {};
+      return { total: r.numFound || 0, itens: r.docs || [] };
+    },
+    normalizar(it) {
+      const doi = doiLimpo(it.doiId_s);
+      const pagina = seguro(it.uri_s);
+      const pdf = seguro(it.fileMain_s);
+      return {
+        id: it.docid ? `hal-${it.docid}` : doi,
+        titulo: String(primeiro(it.title_s) || "").trim() || "(sem título)",
+        autores: (it.authFullName_s || []).map((n) => ({ nome: String(n).trim() })).filter((a) => a.nome),
+        fonte: it.journalTitle_s || primeiro(it.bookTitle_s) || "",
+        ano: ano(it.producedDateY_i),
+        tipo: ROTULO_HAL[it.docType_s] || "",
+        idioma: primeiro(it.language_s) || "",
+        doi,
+        url: doi ? `https://doi.org/${doi}` : pagina,
+        urlPagina: pagina,
+        urlAberta: pdf || (it.openAccess_bool ? pagina : ""),
+        aberto: !!(it.openAccess_bool || pdf),
+        citacoes: 0,
+        resumo: semHtml(primeiro(it.abstract_s)),
+        volume: primeiro(it.volume_s) || "",
+        numero: primeiro(it.issue_s) || "",
+        paginas: String(it.page_s || "").replace(/\s+/g, "").replace(/[–—]/g, "-"),
+      };
+    },
+  };
+
+  /* ---------- OpenAIRE (produção científica europeia e de repositórios) ---------- */
+
+  const TIPOS_OPENAIRE = { artigo: "Article", livro: "Book", tese: "Thesis", preprint: "Preprint" };
+
+  const openaire = {
+    valor: "openaire",
+    rotulo: "OpenAIRE",
+    dica: "repositórios e projetos europeus",
+    max: 10000,
+    suporte: ["idioma", "oa", "ord"],
+    ignorados(p) {
+      const l = [];
+      if (p.area) l.push("área");
+      if (p.br) l.push("instituição no Brasil");
+      if (p.tipo && !TIPOS_OPENAIRE[p.tipo]) l.push("tipo");
+      return l;
+    },
+    url(p, base) {
+      const partes = [`search=${enc(p.q)}`, "type=publication", `pageSize=${POR_PAGINA}`, `page=${p.pag}`];
+      if (p.de) partes.push(`fromPublicationYear=${p.de}`);
+      if (p.ate) partes.push(`toPublicationYear=${p.ate}`);
+      if (p.idioma && NOME_IDIOMA[p.idioma]) partes.push(`language=${NOME_IDIOMA[p.idioma]}`);
+      if (p.oa) partes.push(`accessRightLabel=${enc("Open Access")}`);
+      if (p.tipo && TIPOS_OPENAIRE[p.tipo]) partes.push(`instanceType=${enc(TIPOS_OPENAIRE[p.tipo])}`);
+      const ordem = { citacoes: "citationCount DESC", recentes: "publicationDate DESC", antigos: "publicationDate ASC" }[p.ord];
+      if (ordem) partes.push(`sortBy=${enc(ordem)}`);
+      return `${base.replace(/\/$/, "")}/graph/v3/research-products?${partes.join("&")}`;
+    },
+    extrair(d) {
+      return { total: (d && d.header && d.header.numFound) || 0, itens: (d && d.results) || [] };
+    },
+    normalizar(it) {
+      const pidDoi = (it.pids || []).find((x) => x.scheme === "doi");
+      const insts = it.instances || [];
+      let doi = doiLimpo(pidDoi && pidDoi.value);
+      if (!doi) {
+        for (const i of insts) {
+          const alt = (i.alternateIdentifiers || []).find((x) => x.scheme === "doi");
+          if (alt) { doi = doiLimpo(alt.value); break; }
+        }
+      }
+      const urls = insts.flatMap((i) => i.urls || []).map(seguro).filter(Boolean);
+      const aberta = insts.find((i) => i.accessRight && /^open/i.test(i.accessRight.label || "") && (i.urls || []).length);
+      const urlAberta = aberta ? seguro(aberta.urls[0]) : "";
+      const tipos = insts.map((i) => i.type).filter(Boolean);
+      const rotulo = ["Thesis", "Doctoral thesis", "Master thesis"].some((t) => tipos.includes(t)) ? "Tese/Dissertação"
+        : tipos.includes("Preprint") ? "Preprint"
+        : tipos.includes("Book") ? "Livro"
+        : tipos.includes("Part of book or chapter of book") ? "Capítulo"
+        : tipos.includes("Article") ? "Artigo" : "";
+      const aut = (it.authors || []).map((a) => autorVirgula(a.fullName || [a.name, a.surname].filter(Boolean).join(" "))).filter(Boolean);
+      return {
+        id: it.id,
+        titulo: String(it.mainTitle || "").trim() || "(sem título)",
+        autores: aut,
+        fonte: (it.container && it.container.name) || it.publisher || "",
+        ano: ano(it.publicationDate),
+        tipo: rotulo,
+        idioma: (it.language && it.language.code) || "",
+        doi,
+        url: doi ? `https://doi.org/${doi}` : urls[0] || "",
+        urlPagina: it.id ? `https://explore.openaire.eu/search/publication?articleId=${enc(it.id)}` : "",
+        urlAberta,
+        aberto: !!(urlAberta || (it.bestAccessRight && /^open/i.test(it.bestAccessRight.label || ""))),
+        citacoes: (it.indicators && it.indicators.citationImpact && it.indicators.citationImpact.citationCount) || 0,
+        resumo: semHtml(primeiro(it.descriptions)),
+        volume: (it.container && it.container.vol) || "",
+        numero: (it.container && it.container.iss) || "",
+        paginas: it.container && it.container.sp ? `${it.container.sp}${it.container.ep ? "-" + it.container.ep : ""}` : "",
+      };
+    },
+  };
+
+  /* ---------- Europe PMC (inclui o PubMed) ---------- */
+
+  const ISO_EPMC = { pt: "por", en: "eng", es: "spa", fr: "fre", de: "ger", it: "ita" };
+
+  const europepmc = {
+    valor: "europepmc",
+    rotulo: "Europe PMC",
+    dica: "ciências da vida e saúde, inclui PubMed",
+    max: 10000,
+    suporte: ["idioma", "oa", "ord"],
+    ignorados(p) {
+      const l = [];
+      if (p.area) l.push("área");
+      if (p.br) l.push("instituição no Brasil");
+      return l;
+    },
+    url(p, base) {
+      if (p.tipo && p.tipo !== "artigo" && p.tipo !== "preprint") return null;
+      const f = [`(${p.q})`];
+      if (p.de || p.ate) f.push(`PUB_YEAR:${faixa(p, "*", soAno)}`);
+      if (p.idioma && ISO_EPMC[p.idioma]) f.push(`LANG:${ISO_EPMC[p.idioma]}`);
+      if (p.oa) f.push("OPEN_ACCESS:y");
+      if (p.tipo === "preprint") f.push("SRC:PPR");
+      else if (p.tipo === "artigo") f.push("NOT SRC:PPR");
+      let q = f.join(" AND ");
+      const ordem = { citacoes: "sort_cited:y", recentes: "sort_date:y", antigos: "sort_date:y" }[p.ord];
+      if (ordem) q += ` ${ordem}`;
+      return `${base.replace(/\/$/, "")}/europepmc/webservices/rest/search?query=${enc(q)}&format=json&resultType=core&pageSize=${POR_PAGINA}&page=${p.pag}`;
+    },
+    extrair(d) {
+      return { total: (d && d.hitCount) || 0, itens: (d && d.resultList && d.resultList.result) || [] };
+    },
+    normalizar(it) {
+      const doi = doiLimpo(it.doi);
+      const lista = (it.authorList && it.authorList.author) || [];
+      const aut = lista.length
+        ? lista.map((a) => {
+            if (a.collectiveName) return { nome: a.collectiveName, entidade: true };
+            const sobrenome = a.lastName || "";
+            const dado = a.firstName || a.initials || "";
+            if (sobrenome && dado) return { nome: `${dado} ${sobrenome}`, dado, sobrenome };
+            return { nome: a.fullName || sobrenome };
+          }).filter((a) => a.nome)
+        : String(it.authorString || "").replace(/\.$/, "").split(/,\s*/).filter(Boolean).map((n) => ({ nome: n }));
+      const ji = it.journalInfo || {};
+      const pagina = it.source && it.id ? `https://europepmc.org/article/${enc(it.source)}/${enc(it.id)}` : "";
+      const pdf = ((it.fullTextUrlList && it.fullTextUrlList.fullTextUrl) || []).find((u) => u.availabilityCode === "OA" || u.availability === "Open access");
+      const aberto = it.isOpenAccess === "Y";
+      return {
+        id: it.id,
+        titulo: semHtml(it.title).replace(/\.$/, "") || "(sem título)",
+        autores: aut,
+        fonte: (ji.journal && ji.journal.title) || (it.source === "PPR" ? "Preprint" : ""),
+        ano: ano(it.pubYear) || ano(it.firstPublicationDate),
+        tipo: it.source === "PPR" ? "Preprint" : "Artigo",
+        idioma: it.language || "",
+        doi,
+        url: doi ? `https://doi.org/${doi}` : pagina,
+        urlPagina: pagina,
+        urlAberta: aberto ? seguro(pdf && pdf.url) || pagina : "",
+        aberto,
+        citacoes: it.citedByCount || 0,
+        resumo: semHtml(it.abstractText),
+        volume: ji.volume || "",
+        numero: ji.issue || "",
+        paginas: String(it.pageInfo || "").replace(/\s+/g, "").replace(/[–—]/g, "-"),
+      };
+    },
+  };
+
+  /* ---------- DataCite (conjuntos de dados, teses e textos com DOI de repositórios) ---------- */
+
+  const TIPOS_DATACITE = { artigo: "journal-article", livro: "book", capitulo: "book-chapter", tese: "dissertation", preprint: "preprint" };
+  const ROTULO_DATACITE = {
+    JournalArticle: "Artigo", Book: "Livro", BookChapter: "Capítulo", Dissertation: "Tese/Dissertação", Preprint: "Preprint",
+  };
+
+  const datacite = {
+    valor: "datacite",
+    rotulo: "DataCite",
+    dica: "DOIs de repositórios e dados",
+    max: 10000,
+    suporte: ["idioma", "ord"],
+    ignorados(p) {
+      const l = [];
+      if (p.area) l.push("área");
+      if (p.oa) l.push("acesso aberto");
+      if (p.br) l.push("instituição no Brasil");
+      return l;
+    },
+    url(p, base) {
+      const partes = [`query=${enc(p.q)}`, `page%5Bsize%5D=${POR_PAGINA}`, `page%5Bnumber%5D=${p.pag}`];
+      if (p.de || p.ate) partes.push(`published=${p.de || 1000},${p.ate || 2100}`);
+      if (p.idioma) partes.push(`language=${p.idioma}`);
+      if (p.tipo && TIPOS_DATACITE[p.tipo]) partes.push(`resource-type-id=${TIPOS_DATACITE[p.tipo]}`);
+      const ordem = { citacoes: "-citation-count", recentes: "-published", antigos: "published" }[p.ord];
+      if (ordem) partes.push(`sort=${ordem}`);
+      return `${base.replace(/\/$/, "")}/dois?${partes.join("&")}`;
+    },
+    extrair(d) {
+      return { total: (d && d.meta && d.meta.total) || 0, itens: (d && d.data) || [] };
+    },
+    normalizar(it) {
+      const a = it.attributes || {};
+      const doi = doiLimpo(a.doi);
+      const tipoGeral = a.types && a.types.resourceTypeGeneral;
+      const aut = (a.creators || []).map((c) => {
+        if (c.nameType === "Organizational") return { nome: c.name, entidade: true };
+        if (c.familyName && c.givenName) return { nome: `${c.givenName} ${c.familyName}`, dado: c.givenName, sobrenome: c.familyName };
+        return autorVirgula(c.name);
+      }).filter((x) => x && x.nome);
+      const desc = (a.descriptions || []).find((d) => d.descriptionType === "Abstract") || (a.descriptions || [])[0];
+      const direitos = (a.rightsList || []).some((r) => /open/i.test(`${r.rights || ""} ${r.rightsUri || ""}`) || /creativecommons/i.test(r.rightsUri || ""));
+      const tit = (a.titles || []).find((t) => t.title) || {};
+      return {
+        id: it.id || doi,
+        titulo: semHtml(tit.title) || "(sem título)",
+        autores: aut,
+        fonte: (a.container && a.container.title) || a.publisher || "",
+        ano: ano(a.publicationYear),
+        tipo: ROTULO_DATACITE[tipoGeral] || "",
+        idioma: a.language || "",
+        doi,
+        url: doi ? `https://doi.org/${doi}` : seguro(a.url),
+        urlPagina: seguro(a.url),
+        urlAberta: direitos ? seguro(a.url) : "",
+        aberto: direitos,
+        citacoes: a.citationCount || 0,
+        resumo: semHtml(desc && desc.description),
+        volume: (a.container && a.container.volume) || "",
+        numero: (a.container && a.container.issue) || "",
+        paginas: (a.container && a.container.firstPage) ? `${a.container.firstPage}${a.container.lastPage ? "-" + a.container.lastPage : ""}` : "",
+      };
+    },
+  };
+
+  /* ---------- Zenodo (repositório do CERN) ---------- */
+
+  const TIPOS_ZENODO = { artigo: "article", livro: "book", capitulo: "section", tese: "thesis", preprint: "preprint" };
+  const ROTULO_ZENODO = { article: "Artigo", book: "Livro", section: "Capítulo", thesis: "Tese/Dissertação", preprint: "Preprint" };
+
+  const zenodo = {
+    valor: "zenodo",
+    rotulo: "Zenodo",
+    dica: "repositório do CERN",
+    max: 10000,
+    suporte: ["oa", "ord"],
+    ignorados(p) {
+      const l = [];
+      if (p.idioma) l.push("idioma");
+      if (p.area) l.push("área");
+      if (p.br) l.push("instituição no Brasil");
+      if (p.ord === "citacoes") l.push("ordenação");
+      return l;
+    },
+    url(p, base) {
+      let q = `(${p.q})`;
+      if (p.de || p.ate) q += ` AND publication_date:[${p.de ? p.de + "-01-01" : "*"} TO ${p.ate ? p.ate + "-12-31" : "*"}]`;
+      const partes = [`q=${enc(q)}`, "type=publication", `size=${POR_PAGINA}`, `page=${p.pag}`];
+      if (p.tipo && TIPOS_ZENODO[p.tipo]) partes.push(`subtype=${TIPOS_ZENODO[p.tipo]}`);
+      if (p.oa) partes.push("access_right=open");
+      const ordem = { recentes: "mostrecent", antigos: "-mostrecent" }[p.ord];
+      if (ordem) partes.push(`sort=${ordem}`);
+      return `${base.replace(/\/$/, "")}/api/records?${partes.join("&")}`;
+    },
+    extrair(d) {
+      const h = (d && d.hits) || {};
+      return { total: typeof h.total === "number" ? h.total : (h.total && h.total.value) || 0, itens: h.hits || [] };
+    },
+    normalizar(it) {
+      const m = it.metadata || {};
+      const doi = doiLimpo(it.doi || m.doi);
+      const pagina = seguro(it.links && it.links.self_html) || (it.id ? `https://zenodo.org/records/${it.id}` : "");
+      const aberto = m.access_right === "open";
+      return {
+        id: it.id ? `zenodo-${it.id}` : doi,
+        titulo: semHtml(m.title) || "(sem título)",
+        autores: (m.creators || []).map((c) => autorVirgula(c && c.name)).filter(Boolean),
+        fonte: m.journal_title || m.imprint_publisher || m.meeting_title || "",
+        ano: ano(m.publication_date),
+        tipo: ROTULO_ZENODO[m.resource_type && m.resource_type.subtype] || "",
+        idioma: m.language || "",
+        doi,
+        url: doi ? `https://doi.org/${doi}` : pagina,
+        urlPagina: pagina,
+        urlAberta: aberto ? pagina : "",
+        aberto,
+        citacoes: 0,
+        resumo: semHtml(m.description),
+        volume: m.journal_volume || "",
+        numero: m.journal_issue || "",
+        paginas: String(m.journal_pages || m.partof_pages || "").replace(/\s+/g, "").replace(/[–—]/g, "-"),
+      };
+    },
+  };
+
+  /* ---------- conjunto ---------- */
+
+  const FONTES_EXTRAS = [bdtd, doaj, hal, openaire, europepmc, datacite, zenodo];
+  const POR_VALOR = Object.fromEntries(FONTES_EXTRAS.map((f) => [f.valor, f]));
+
+  const api = {
+    FONTES_EXTRAS,
+    POR_VALOR,
+    BASES: {
+      bdtd: "https://bdtd.ibict.br",
+      doaj: "https://doaj.org",
+      hal: "https://api.archives-ouvertes.fr",
+      openaire: "https://api.openaire.eu",
+      europepmc: "https://www.ebi.ac.uk",
+      datacite: "https://api.datacite.org",
+      zenodo: "https://zenodo.org",
+    },
+    autorVirgula,
+    semHtml,
+  };
+
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  else raiz.KPFontes = api;
+})(typeof window !== "undefined" ? window : this);
