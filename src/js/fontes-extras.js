@@ -11,6 +11,9 @@
   /* ---------- utilidades ---------- */
 
   const seguro = (u) => (typeof u === "string" && /^https?:\/\//i.test(u.trim()) ? u.trim() : "");
+  // Link direto para um arquivo PDF (ou para o download de um PDF em portais OJS/DSpace); "" se não parecer um.
+  const ehPdf = (u) => /\.pdf(?:[/?#]|$)/i.test(u) || /\/(?:article\/download|bitstream|bitstreams|viewFile)\//i.test(u);
+  const pdfDe = (...us) => us.map((u) => seguro(u)).find((u) => u && ehPdf(u)) || "";
   const doiLimpo = (d) => (d ? String(d).trim().replace(/^https?:\/\/(dx\.)?doi\.org\//i, "") : "");
   const primeiro = (v) => (Array.isArray(v) ? v[0] : v);
   const ano = (v) => {
@@ -171,6 +174,7 @@
         url,
         urlPagina: it.id ? `https://bdtd.ibict.br/vufind/Record/${enc(it.id)}` : url,
         urlAberta: url,
+        pdf: pdfDe(url),
         aberto: true,
         citacoes: 0,
         resumo: resumoBdtd(it),
@@ -233,6 +237,7 @@
         url: doi ? `https://doi.org/${doi}` : url,
         urlPagina: it.id ? `https://doaj.org/article/${enc(it.id)}` : url,
         urlAberta: url,
+        pdf: pdfDe(...(b.link || []).map((l) => l.url)),
         aberto: true,
         citacoes: 0,
         resumo: semHtml(b.abstract),
@@ -310,6 +315,7 @@
         url: doi ? `https://doi.org/${doi}` : pagina,
         urlPagina: pagina,
         urlAberta: pdf || (it.openAccess_bool ? pagina : ""),
+        pdf,
         aberto: !!(it.openAccess_bool || pdf),
         citacoes: 0,
         resumo: semHtml(primeiro(it.abstract_s)),
@@ -394,6 +400,7 @@
         url: doi ? `https://doi.org/${doi}` : urls[0] || "",
         urlPagina: it.id ? `https://explore.openaire.eu/search/publication?articleId=${enc(it.id)}` : "",
         urlAberta,
+        pdf: pdfDe(...urls),
         aberto: !!(urlAberta || (it.bestAccessRight && /^open/i.test(it.bestAccessRight.label || ""))),
         citacoes: (it.indicators && it.indicators.citationImpact && it.indicators.citationImpact.citationCount) || 0,
         resumo: semHtml(primeiro(it.descriptions)),
@@ -469,7 +476,9 @@
         : String(it.authorString || "").replace(/\.$/, "").split(/,\s*/).filter(Boolean).map((n) => ({ nome: n }));
       const ji = it.journalInfo || {};
       const pagina = it.source && it.id ? `https://europepmc.org/article/${enc(it.source)}/${enc(it.id)}` : "";
-      const pdf = ((it.fullTextUrlList && it.fullTextUrlList.fullTextUrl) || []).find((u) => u.availabilityCode === "OA" || u.availability === "Open access");
+      const textos = (it.fullTextUrlList && it.fullTextUrlList.fullTextUrl) || [];
+      const pdf = textos.find((u) => u.availabilityCode === "OA" || u.availability === "Open access");
+      const pdfDireto = textos.find((u) => u.documentStyle === "pdf" && (u.availabilityCode === "OA" || u.availability === "Open access"));
       const aberto = it.isOpenAccess === "Y";
       return {
         id: it.id,
@@ -483,6 +492,7 @@
         url: doi ? `https://doi.org/${doi}` : pagina,
         urlPagina: pagina,
         urlAberta: aberto ? seguro(pdf && pdf.url) || pagina : "",
+        pdf: aberto ? seguro(pdfDireto && pdfDireto.url) : "",
         aberto,
         citacoes: it.citedByCount || 0,
         resumo: semHtml(it.abstractText),
@@ -636,6 +646,7 @@
         url: doi ? `https://doi.org/${doi}` : pagina,
         urlPagina: pagina,
         urlAberta: aberto ? pagina : "",
+        pdf: aberto ? pdfDe(...(it.files || []).map((f) => f && f.links && f.links.self)) : "",
         aberto,
         citacoes: 0,
         resumo: semHtml(m.description),
@@ -646,9 +657,233 @@
     },
   };
 
+
+  /* ---------- Oasisbr (IBICT: revistas, repositórios e teses do Brasil e de Portugal) ---------- */
+
+  const FORMATOS_OASISBR = { artigo: ["article"], livro: ["book"], capitulo: ["bookPart"], tese: ["masterThesis", "doctoralThesis"], preprint: ["preprint"] };
+  const ROTULO_OASISBR = {
+    article: "Artigo", book: "Livro", bookPart: "Capítulo", masterThesis: "Tese/Dissertação", doctoralThesis: "Tese/Dissertação",
+    bachelorThesis: "Trabalho de conclusão", conferenceObject: "Trabalho em evento", preprint: "Preprint", report: "Relatório", workingPaper: "Texto para discussão",
+  };
+  const ISO3_PARA_2 = { por: "pt", eng: "en", spa: "es", fra: "fr", ger: "de", deu: "de", ita: "it" };
+  const ISO2_OASISBR = { pt: "por", en: "eng", es: "spa", fr: "fra", de: "ger", it: "ita" };
+  const CAMPOS_OASISBR = ["id", "title", "authors", "urls", "publicationDates", "languages", "formats", "summary", "rawData"];
+
+  const oasisbr = {
+    valor: "oasisbr",
+    rotulo: "Oasisbr",
+    dica: "revistas, repositórios e teses do Brasil",
+    max: 10000,
+    suporte: ["idioma", "ord"],
+    ignorados(p) {
+      const l = [];
+      if (p.area) l.push("área");
+      if (p.oa) l.push("acesso aberto");
+      if (p.br) l.push("instituição no Brasil");
+      if (p.ord === "citacoes" || p.ord === "antigos") l.push("ordenação");
+      if (p.tipo && !FORMATOS_OASISBR[p.tipo]) l.push("tipo");
+      if (p.lic) l.push("licença");
+      return l.concat(semCampo(p, ["aut", "tit", "pub", "kw"]));
+    },
+    url(p, base) {
+      const cl = composto(p, {
+        aut: (v) => `author:${frase(v)}`,
+        tit: (v) => `title:${palavrasE(v)}`,
+        pub: (v) => frase(v),
+        kw: (v, pp) => {
+          const it = itensLista(v);
+          if (it.length <= 1) return `topic:${palavrasE(it[0] || v)}`;
+          return `(${it.map((x) => `topic:${/\s/.test(limpo(x)) ? frase(x) : limpo(x)}`).join(pp.kwop === "OR" ? " OR " : " AND ")})`;
+        },
+      });
+      let q = cl.join(" AND ") || "*:*";
+      const ex = itensLista(p.excluir).map(limpo).filter(Boolean);
+      if (ex.length && cl.length) q += ` NOT (${ex.map((x) => (/\s/.test(x) ? `"${x}"` : x)).join(" OR ")})`;
+      const partes = [`lookfor=${enc(q)}`, "type=AllFields", `page=${p.pag}`, `limit=${POR_PAGINA}`];
+      if (p.tipo && FORMATOS_OASISBR[p.tipo]) {
+        for (const f of FORMATOS_OASISBR[p.tipo]) partes.push(`filter[]=${enc((FORMATOS_OASISBR[p.tipo].length > 1 ? "~" : "") + `format:"${f}"`)}`);
+      }
+      if (p.idioma && ISO2_OASISBR[p.idioma]) partes.push(`filter[]=${enc(`language:"${ISO2_OASISBR[p.idioma]}"`)}`);
+      if (p.de || p.ate) partes.push(`filter[]=${enc(`publishDate:[${p.de || "*"} TO ${p.ate || "*"}]`)}`);
+      if (p.ord === "recentes") partes.push("sort=year");
+      for (const c of CAMPOS_OASISBR) partes.push(`field[]=${c}`);
+      return `${base.replace(/\/$/, "")}/vufind/api/v1/search?${partes.join("&")}`;
+    },
+    extrair(d) {
+      return { total: (d && d.resultCount) || 0, itens: (d && d.records) || [] };
+    },
+    normalizar(it) {
+      const raw = it.rawData || {};
+      const ids = [].concat(raw.identifier_str_mv || [], raw["dc.identifier.uri.fl_str_mv"] || []).join(" ");
+      const m = /10\.\d{4,9}\/[^\s"<>|]+/.exec(ids);
+      const doi = m ? doiLimpo(m[0].replace(/[.,;)\]]+$/, "")) : "";
+      const links = (it.urls || []).map((u) => seguro(u && u.url)).filter(Boolean);
+      const a = it.authors || {};
+      const nomes = Object.keys(a.primary || {}).concat(Object.keys(a.secondary || {}));
+      const aut = nomes.map((n) => autorVirgula(String(n).split(";")[0])).filter(Boolean);
+      const fontes = (raw["dc.source.none.fl_str_mv"] || []).map((x) => String(x).split(";")[0].trim());
+      const fonte = fontes.find((x) => x && !/^(reponame|instname|instacron):/i.test(x) && !/^\d{4}-\d{3}[\dX]$/i.test(x)) || raw.network_name_str || "";
+      const formato = (it.formats || [])[0];
+      const pagina = it.id ? `https://oasisbr.ibict.br/vufind/Record/${enc(it.id)}` : "";
+      return {
+        id: it.id ? `oasisbr-${it.id}` : doi,
+        titulo: semHtml(it.title) || "(sem título)",
+        autores: aut,
+        fonte,
+        ano: ano(primeiro(it.publicationDates)),
+        tipo: ROTULO_OASISBR[formato] || "",
+        subtipo: formato === "masterThesis" ? "Dissertação" : formato === "doctoralThesis" ? "Tese" : undefined,
+        idioma: ISO3_PARA_2[primeiro(it.languages)] || "",
+        doi,
+        url: doi ? `https://doi.org/${doi}` : links[0] || pagina,
+        urlPagina: pagina,
+        urlAberta: links[0] || "",
+        pdf: pdfDe(...links),
+        aberto: !!links[0],
+        citacoes: 0,
+        resumo: semHtml(primeiro(it.summary)),
+      };
+    },
+  };
+
+  /* ---------- Open Library (catálogo de livros) ---------- */
+
+  const CAMPOS_OL = "key,title,author_name,first_publish_year,isbn,language,publisher,ia,has_fulltext,subject";
+  const openlibrary = {
+    valor: "openlibrary",
+    rotulo: "Open Library",
+    dica: "catálogo de livros",
+    max: 10000,
+    suporte: ["idioma", "oa", "ord"],
+    ignorados(p) {
+      const l = [];
+      if (p.area) l.push("área");
+      if (p.br) l.push("instituição no Brasil");
+      if (p.ord === "citacoes") l.push("ordenação");
+      if (p.lic) l.push("licença");
+      return l.concat(semCampo(p, ["aut", "tit", "pub", "kw", "isbn"]));
+    },
+    // Só tem livros: outro tipo não retorna nada.
+    url(p, base) {
+      if (p.tipo && p.tipo !== "livro") return null;
+      const cl = composto(p, {
+        aut: (v) => `author_name:${frase(v)}`,
+        tit: (v) => `title:${palavrasE(v)}`,
+        pub: (v) => `publisher:${frase(v)}`,
+        kw: (v, pp) => {
+          const it = itensLista(v);
+          if (it.length <= 1) return `subject:${palavrasE(it[0] || v)}`;
+          return `(${it.map((x) => `subject:${/\s/.test(limpo(x)) ? frase(x) : limpo(x)}`).join(pp.kwop === "OR" ? " OR " : " AND ")})`;
+        },
+        isbn: (v) => `isbn:${limpo(v)}`,
+      });
+      if (p.de || p.ate) cl.push(`first_publish_year:[${p.de || 1000} TO ${p.ate || 2100}]`);
+      if (p.idioma && ISO3[p.idioma]) cl.push(`language:${ISO3[p.idioma]}`);
+      if (p.oa) cl.push("has_fulltext:true");
+      const partes = [`q=${enc(cl.join(" AND "))}`, `page=${p.pag}`, `limit=${POR_PAGINA}`, `fields=${CAMPOS_OL}`];
+      if (p.ord === "recentes") partes.push("sort=new");
+      else if (p.ord === "antigos") partes.push("sort=old");
+      return `${base.replace(/\/$/, "")}/search.json?${partes.join("&")}`;
+    },
+    extrair(d) {
+      return { total: (d && d.numFound) || 0, itens: (d && d.docs) || [] };
+    },
+    normalizar(it) {
+      const pagina = it.key ? `https://openlibrary.org${it.key}` : "";
+      const ia = primeiro(it.ia);
+      return {
+        id: it.key ? `ol-${it.key}` : "",
+        titulo: semHtml(it.title) || "(sem título)",
+        autores: (it.author_name || []).map((n) => autorVirgula(n)).filter(Boolean),
+        fonte: primeiro(it.publisher) || "",
+        ano: ano(it.first_publish_year),
+        tipo: "Livro",
+        idioma: ISO3_PARA_2[primeiro(it.language)] || "",
+        doi: "",
+        url: pagina,
+        urlPagina: pagina,
+        urlAberta: it.has_fulltext && ia ? `https://archive.org/details/${enc(ia)}` : "",
+        pdf: "",
+        aberto: !!it.has_fulltext,
+        citacoes: 0,
+        resumo: "",
+      };
+    },
+  };
+
+  /* ---------- Internet Archive (livros, periódicos e documentos digitalizados) ---------- */
+
+  const NOME_IA = { pt: "(por OR Portuguese)", en: "(eng OR English)", es: "(spa OR Spanish)", fr: "(fra OR fre OR French)", de: "(ger OR deu OR German)", it: "(ita OR Italian)" };
+  const CAMPOS_IA = ["identifier", "title", "creator", "year", "language", "description", "publisher", "mediatype"];
+  const internetarchive = {
+    valor: "internetarchive",
+    rotulo: "Internet Archive",
+    dica: "acervo digitalizado e fontes primárias",
+    max: 10000,
+    suporte: ["idioma", "ord"],
+    ignorados(p) {
+      const l = [];
+      if (p.area) l.push("área");
+      if (p.oa) l.push("acesso aberto");
+      if (p.br) l.push("instituição no Brasil");
+      if (p.ord === "citacoes") l.push("ordenação");
+      if (p.tipo) l.push("tipo");
+      if (p.lic) l.push("licença");
+      return l.concat(semCampo(p, ["aut", "tit", "pub", "kw", "isbn"]));
+    },
+    url(p, base) {
+      const cl = composto(p, {
+        aut: (v) => `creator:${frase(v)}`,
+        tit: (v) => `title:${palavrasE(v)}`,
+        pub: (v) => `publisher:${frase(v)}`,
+        kw: (v, pp) => {
+          const it = itensLista(v);
+          if (it.length <= 1) return `subject:${palavrasE(it[0] || v)}`;
+          return `(${it.map((x) => `subject:${/\s/.test(limpo(x)) ? frase(x) : limpo(x)}`).join(pp.kwop === "OR" ? " OR " : " AND ")})`;
+        },
+        isbn: (v) => `isbn:${limpo(v)}`,
+      });
+      cl.push("mediatype:texts");
+      if (p.de || p.ate) cl.push(`year:[${p.de || 1000} TO ${p.ate || 2100}]`);
+      if (p.idioma && NOME_IA[p.idioma]) cl.push(`language:${NOME_IA[p.idioma]}`);
+      const partes = [`q=${enc(cl.join(" AND "))}`, `rows=${POR_PAGINA}`, `page=${p.pag}`, "output=json"];
+      for (const c of CAMPOS_IA) partes.push(`fl[]=${c}`);
+      if (p.ord === "recentes") partes.push("sort[]=date+desc");
+      else if (p.ord === "antigos") partes.push("sort[]=date+asc");
+      return `${base.replace(/\/$/, "")}/advancedsearch.php?${partes.join("&")}`;
+    },
+    extrair(d) {
+      const r = (d && d.response) || {};
+      return { total: r.numFound || 0, itens: r.docs || [] };
+    },
+    normalizar(it) {
+      const pagina = it.identifier ? `https://archive.org/details/${enc(it.identifier)}` : "";
+      const lang = String(primeiro(it.language) || "").toLowerCase();
+      const idioma = ISO3_PARA_2[lang] || ({ portuguese: "pt", english: "en", spanish: "es", french: "fr", german: "de", italian: "it" }[lang]) || "";
+      const cri = Array.isArray(it.creator) ? it.creator : it.creator ? [it.creator] : [];
+      return {
+        id: it.identifier ? `ia-${it.identifier}` : "",
+        titulo: semHtml(primeiro(it.title)) || "(sem título)",
+        autores: cri.map((n) => autorVirgula(n)).filter(Boolean),
+        fonte: semHtml(primeiro(it.publisher)),
+        ano: ano(it.year),
+        tipo: "",
+        idioma,
+        doi: "",
+        url: pagina,
+        urlPagina: pagina,
+        urlAberta: pagina,
+        pdf: "",
+        aberto: true,
+        citacoes: 0,
+        resumo: semHtml(Array.isArray(it.description) ? it.description.join(" ") : it.description).slice(0, 1200),
+      };
+    },
+  };
+
   /* ---------- conjunto ---------- */
 
-  const FONTES_EXTRAS = [bdtd, doaj, hal, openaire, europepmc, datacite, zenodo];
+  const FONTES_EXTRAS = [bdtd, doaj, hal, openaire, europepmc, datacite, zenodo, oasisbr, openlibrary, internetarchive];
   const POR_VALOR = Object.fromEntries(FONTES_EXTRAS.map((f) => [f.valor, f]));
 
   const api = {
@@ -662,10 +897,13 @@
       europepmc: "https://www.ebi.ac.uk",
       datacite: "https://api.datacite.org",
       zenodo: "https://zenodo.org",
+      oasisbr: "https://oasisbr.ibict.br",
+      openlibrary: "https://openlibrary.org",
+      internetarchive: "https://archive.org",
     },
     autorVirgula,
     semHtml,
-    semCampo, itensLista, rorDe,
+    semCampo, itensLista, rorDe, ehPdf, pdfDe,
   };
 
   if (typeof module !== "undefined" && module.exports) module.exports = api;
