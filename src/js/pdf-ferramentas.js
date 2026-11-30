@@ -503,7 +503,7 @@
       const li = el("li"); li.append(el("span", "est-nome", s.nome), el("span", "est-tam", N.formatarTamanho(s.dados.length)));
       const b = el("button", "est-baixar", "↓ Baixar"); b.type = "button"; b.addEventListener("click", () => baixar(s.nome, s.dados, s.mime));
       li.append(b);
-      const rn = el("button", "est-b est-b-sec", "✎ Renomear e baixar"); rn.type = "button"; rn.addEventListener("click", () => renomear(li, s, rn)); li.append(rn);
+      const rn = el("button", "est-baixar", "✎ Renomear e baixar"); rn.type = "button"; rn.addEventListener("click", () => renomear(li, s, rn)); li.append(rn);
       if (s.mime === "application/pdf" || /^image\//.test(s.mime)) { const v = el("button", "est-b est-b-sec", "Visualizar"); v.type = "button"; v.addEventListener("click", () => visualizar(s.dados, s.mime)); li.append(v); }
       ul.appendChild(li);
     });
