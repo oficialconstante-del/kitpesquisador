@@ -738,6 +738,7 @@ if (typeof document !== "undefined") {
           return;
         }
         b.textContent = novo ? "Adicionada!" : "Já está na lista";
+        if (novo && window.kpEvento) window.kpEvento("busca-adicionar-a-lista");
         if (!caixa.querySelector("a")) {
           const a = el("a", "", `Ver lista (${lista.length})`);
           a.href = "/ferramentas/gerador-de-referencias/";
@@ -868,6 +869,7 @@ if (typeof document !== "undefined") {
       lista.textContent = "";
       paginacao.textContent = "";
       if (!p.q) { mostrarMensagem(""); return; }
+      if (window.kpEvento) window.kpEvento("busca-" + p.fontes.join("+"));
       controle = new AbortController();
       const meu = controle;
       mostrarMensagem("Buscando…", "");
