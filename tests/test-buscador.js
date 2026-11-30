@@ -278,4 +278,118 @@ teste("contagem de filtros ativos para o selo do painel", () => {
   assert.equal(B.contarFiltros(B.normalizarParametros({ q: "x", fonte: "openalex,crossref" })), 1);
 });
 
+// ---------- campos específicos (autor, título, publicação, ISSN, palavras-chave) ----------
+const dec = (u) => decodeURIComponent(u);
+const comCampos = (extra) => base({ q: "", aut: "Carlo Ginzburg", tit: "microhistória", pub: "História da Historiografia", issn: "0104-8775", kw: "história global", ...extra });
+
+teste("campos específicos: saneamento, URL da página e contagem de filtros", () => {
+  const p = B.normalizarParametros({ aut: "  Ana   Lima ", issn: "01048775", n: "100", pag: "5", kw: "x" });
+  assert.equal(p.aut, "Ana Lima");
+  assert.equal(p.issn, "0104-8775");
+  assert.equal(p.n, 100);
+  assert.equal(p.pag, 1); // com 100 resultados de uma vez não há páginas
+  assert.equal(B.normalizarParametros({ issn: "123" }).issn, "");
+  assert.equal(B.normalizarParametros({ n: "7" }).n, 25);
+  assert.equal(B.temBusca(B.normalizarParametros({})), false);
+  assert.equal(B.temBusca(B.normalizarParametros({ aut: "Revel" })), true);
+  const u = B.paraUrl(p);
+  assert.ok(u.includes("aut=Ana+Lima") && u.includes("issn=0104-8775") && u.includes("n=100"));
+  assert.deepEqual(B.lerDaUrl(u), p);
+  assert.equal(B.contarFiltros(p), 4); // aut, issn, kw, n
+});
+
+teste("OpenAlex: campos específicos viram filtros", () => {
+  const u = dec(B.urlOpenAlex({ ...comCampos({}), srcIds: "S1|S2" }, OA, "", ""));
+  assert.ok(u.includes("raw_author_name.search:Carlo Ginzburg"));
+  assert.ok(u.includes("title.search:microhistória"));
+  assert.ok(u.includes("primary_location.source.issn:0104-8775"));
+  assert.ok(u.includes("primary_location.source.id:S1|S2"));
+  assert.ok(u.includes("title_and_abstract.search:história global")); // palavras-chave, sem termo geral
+  assert.ok(!u.includes("search=&"));
+  assert.ok(dec(B.urlOpenAlex(base({ q: "a", kw: "b" }), OA, "", "")).includes("title_and_abstract.search:a b"));
+  const sem = dec(B.urlOpenAlex(base({ q: "", aut: "Revel" }), OA, "", ""));
+  assert.ok(!sem.includes("title_and_abstract.search"));
+});
+
+teste("Crossref: campos específicos viram query.* e filtro de ISSN", () => {
+  const u = dec(B.urlCrossref(comCampos({}), CR, ""));
+  assert.ok(u.includes("query=história global"));
+  assert.ok(u.includes("query.author=Carlo Ginzburg") && u.includes("query.title=microhistória"));
+  assert.ok(u.includes("query.container-title=História da Historiografia"));
+  assert.ok(u.includes("filter=issn:0104-8775"));
+  assert.deepEqual(B.filtrosIgnoradosCrossref(base({ q: "x", tipo: "revisao" })), ["tipo"]);
+});
+
+teste("Semantic Scholar: título e palavras-chave no texto, publicação como venue", () => {
+  const u = dec(B.urlSemantic(comCampos({ q: "global" }), "https://api.semanticscholar.org"));
+  assert.ok(u.includes("query=global microhistória história global"));
+  assert.ok(u.includes("venue=História da Historiografia"));
+  assert.deepEqual(B.filtrosIgnoradosS2(comCampos({})), ["autor", "ISSN"]);
+  assert.ok(dec(B.urlSemantic(base({ q: "x", tipo: "revisao" }), "https://a.org")).includes("publicationTypes=Review"));
+});
+
+teste("OpenAlex: tipo revisão", () => {
+  assert.ok(B.urlOpenAlex(base({ q: "x", tipo: "revisao" }), OA, "", "").includes("type:review"));
+});
+
+teste("links de outras bases usam autor e publicação", () => {
+  const bs = B.urlsOutrasBases(comCampos({}));
+  const g = bs.find((b) => b.nome === "Google Acadêmico").url;
+  assert.ok(g.includes("as_sauthors=Carlo%20Ginzburg") && g.includes("as_publication=Hist"));
+  assert.ok(B.urlsOutrasBases(base({ q: "", aut: "Revel" }))[0].url.includes("q=Revel"));
+});
+
+// ---------- métricas de citação ----------
+teste("h-index e g-index", () => {
+  assert.equal(B.indiceH([10, 8, 5, 4, 3]), 4);
+  assert.equal(B.indiceH([]), 0);
+  assert.equal(B.indiceH([0, 0]), 0);
+  assert.equal(B.indiceH([100]), 1);
+  assert.equal(B.indiceG([10, 8, 5, 4, 3]), 5); // 30 >= 25
+  assert.equal(B.indiceG([100]), 1);
+  assert.equal(B.indiceG([0, 0, 0]), 0);
+});
+
+teste("calcularMetricas", () => {
+  const rs = [
+    { citacoes: 10, ano: 2010, autores: [{ nome: "A" }, { nome: "B" }] },
+    { citacoes: 4, ano: 2020, autores: [{ nome: "A" }] },
+    { citacoes: 0, ano: 2024, autores: [] },
+    { citacoes: 6, ano: 2016, autores: [{ nome: "A" }, { nome: "B" }, { nome: "C" }] },
+  ];
+  const m = B.calcularMetricas(rs, 2025, ["openalex"]);
+  assert.equal(m.artigos, 4);
+  assert.equal(m.citacoes, 20);
+  assert.equal(m.anoMin, 2010);
+  assert.equal(m.anoMax, 2024);
+  assert.equal(m.anosCitacao, 16);
+  assert.equal(m.citPorAno, 20 / 16);
+  assert.equal(m.citPorArtigo, 5);
+  assert.equal(m.autoresPorArtigo, (2 + 1 + 1 + 3) / 4); // obra sem autores conta 1
+  assert.ok(Math.abs(m.citPorAutor - (5 + 4 + 0 + 2)) < 1e-9);
+  assert.ok(Math.abs(m.artigosPorAutor - (0.5 + 1 + 1 + 1 / 3)) < 1e-9);
+  assert.equal(m.h, 3);
+  assert.equal(m.g, 4); // 20 >= 16
+  assert.equal(m.hI, 2); // citações normalizadas: 5, 4, 0, 2
+  assert.ok(Math.abs(m.hIAnual - 2 / 16) < 1e-9);
+  assert.deepEqual(m.acc, [3, 3, 2, 1, 0]);
+  assert.equal(m.semDado, 0);
+  assert.equal(B.calcularMetricas([], 2025), null);
+});
+
+teste("métricas: obras só de bases sem citações são contadas à parte", () => {
+  const rs = [{ citacoes: 0, ano: 2020, autores: [], fontes: ["bdtd"] }, { citacoes: 3, ano: 2020, autores: [], fontes: ["bdtd", "openalex"] }, { citacoes: 0, ano: 2021, autores: [] }];
+  assert.equal(B.calcularMetricas(rs, 2025, ["hal"]).semDado, 2); // a 3ª usa as bases da busca
+  assert.equal(B.calcularMetricas(rs, 2025, ["crossref"]).semDado, 1);
+});
+
+teste("linhas e texto das métricas", () => {
+  const m = B.calcularMetricas([{ citacoes: 3, ano: 2020, autores: [{ nome: "A" }] }], 2025, ["openalex"]);
+  const l = Object.fromEntries(B.linhasMetricas(m).map(([k, v]) => [k, v]));
+  assert.equal(l["Obras"], "1");
+  assert.equal(l["Anos de publicação"], "2020");
+  assert.equal(l["h-index"], "1");
+  assert.ok(B.textoMetricas(m, "Título").startsWith("Título\nObras: 1\n"));
+});
+
 console.log(`\n${ok} testes do buscador passaram.`);
