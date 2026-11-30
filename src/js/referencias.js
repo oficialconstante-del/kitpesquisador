@@ -4,6 +4,44 @@
 
 const MESES_ABNT = ["jan.", "fev.", "mar.", "abr.", "maio", "jun.", "jul.", "ago.", "set.", "out.", "nov.", "dez."];
 const MESES_EXT = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+
+/* Termos de APA, MLA e Chicago. "en" segue os manuais (em inglês); "pt" é a adaptação
+   usual em trabalhos brasileiros. A ABNT não muda. */
+const ORDINAL_EN = (n) => n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
+const TERMOS = {
+  en: {
+    e: "and", ed: (n) => `${ORDINAL_EN(n)} ed.`, sd: "n.d.",
+    apaOrg: (n) => (n > 1 ? " (Eds.)" : " (Ed.)"), mlaOrg: (n) => (n > 1 ? ", editors" : ", editor"), chiOrg: (n) => (n > 1 ? ", eds." : ", ed."),
+    organizadoPor: "edited by", vol: "vol.", num: "no.", pag: (t) => (/[-–]/.test(t) ? "pp. " : "p. ") + t,
+    acesso: (d, m, a) => `Accessed ${d} ${["Jan.", "Feb.", "Mar.", "Apr.", "May", "June", "July", "Aug.", "Sept.", "Oct.", "Nov.", "Dec."][m - 1]} ${a}.`,
+    mesMla: (m) => ["Jan.", "Feb.", "Mar.", "Apr.", "May", "June", "July", "Aug.", "Sept.", "Oct.", "Nov.", "Dec."][m - 1],
+    dataApa: (a, m, d) => `${a}, ${["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][m - 1]}${d ? " " + d : ""}`,
+    dataChi: (a, m, d) => `${["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][m - 1]} ${d ? d + ", " : ""}${a}`,
+    trabalho: {
+      apa: { Doutorado: "Doctoral dissertation", Mestrado: "Master's thesis", "Graduação": "Bachelor's thesis", "Especialização": "Specialization monograph" },
+      mla: { Doutorado: "PhD dissertation", Mestrado: "MA thesis", "Graduação": "BA thesis", "Especialização": "Specialization monograph" },
+      chi: { Doutorado: "PhD diss.", Mestrado: "Master's thesis", "Graduação": "Bachelor's thesis", "Especialização": "Specialization monograph" },
+    },
+  },
+  pt: {
+    e: "e", ed: (n) => `${n}ª ed.`, sd: "s.d.",
+    apaOrg: (n) => (n > 1 ? " (Orgs.)" : " (Org.)"), mlaOrg: (n) => (n > 1 ? ", orgs." : ", org."), chiOrg: (n) => (n > 1 ? ", orgs." : ", org."),
+    organizadoPor: "organizado por", vol: "v.", num: "n.", pag: (t) => "p. " + t,
+    acesso: (d, m, a) => `Acesso em ${d} ${MESES_ABNT[m - 1]} ${a}.`,
+    mesMla: (m) => MESES_ABNT[m - 1],
+    dataApa: (a, m, d) => `${a}, ${d ? d + " de " : ""}${MESES_EXT[m - 1]}`,
+    dataChi: (a, m, d) => `${d ? d + " de " : ""}${MESES_EXT[m - 1]} de ${a}`,
+    trabalho: null,
+  },
+};
+let linguaEstilos = "en";
+function definirLingua(l) { linguaEstilos = TERMOS[l] ? l : "en"; }
+// Descrição do trabalho acadêmico: "Tese de doutorado" (pt) ou o termo do manual (en).
+function trabalhoTxt(r, L, estilo, minusc) {
+  const { tipo, grau } = tipoTrabalho(r);
+  if (L.trabalho) return L.trabalho[estilo][grau] || `${tipo} (${grau})`;
+  return `${tipo} de ${minusc ? grau.toLowerCase() : grau}`;
+}
 const PARTICULAS = new Set(["da", "de", "do", "das", "dos", "e", "di", "du", "van", "von", "del", "la", "le"]);
 const SUFIXOS = new Set(["filho", "filha", "neto", "neta", "junior", "júnior", "jr.", "jr", "sobrinho", "segundo", "terceiro"]);
 const ARTIGOS = new Set(["o", "a", "os", "as", "um", "uma", "uns", "umas", "de", "do", "da", "dos", "das", "em", "no", "na", "nos", "nas", "por", "para", "com", "e", "ao", "à"]);
@@ -103,36 +141,36 @@ function listaAbnt(l, org) {
   return s;
 }
 
-function listaApa(l, org) {
+function listaApa(l, org, L = TERMOS[linguaEstilos]) {
   if (!l.length) return "";
   const n = l.map(nomeApa);
   let s;
   if (n.length === 1) s = n[0];
   else if (n.length <= 20) s = n.slice(0, -1).join(", ") + ", & " + n[n.length - 1];
   else s = n.slice(0, 19).join(", ") + ", . . . " + n[n.length - 1];
-  if (org) s += l.length > 1 ? " (Orgs.)" : " (Org.)";
+  if (org) s += L.apaOrg(l.length);
   return s;
 }
 
-function listaMla(l, org) {
+function listaMla(l, org, L = TERMOS[linguaEstilos]) {
   if (!l.length) return "";
   let s;
   if (l.length === 1) s = nomeInvertido(l[0]);
-  else if (l.length === 2) s = `${nomeInvertido(l[0])}, e ${nomeDireto(l[1])}`;
+  else if (l.length === 2) s = `${nomeInvertido(l[0])}, ${L.e} ${nomeDireto(l[1])}`;
   else s = `${nomeInvertido(l[0])}, et al.`;
-  if (org) s += l.length > 1 ? ", orgs." : ", org.";
+  if (org) s += L.mlaOrg(l.length);
   return s;
 }
 
-function listaChicago(l, org) {
+function listaChicago(l, org, L = TERMOS[linguaEstilos]) {
   if (!l.length) return "";
   let nomes = l.map((a, i) => (i === 0 ? nomeInvertido(a) : nomeDireto(a)));
   let s;
   if (l.length > 10) s = nomes.slice(0, 7).join(", ") + ", et al.";
   else if (nomes.length === 1) s = nomes[0];
-  else if (nomes.length === 2) s = `${nomes[0]} e ${nomes[1]}`;
-  else s = nomes.slice(0, -1).join(", ") + ", e " + nomes[nomes.length - 1];
-  if (org) s += l.length > 1 ? ", orgs." : ", org.";
+  else if (nomes.length === 2) s = `${nomes[0]} ${L.e} ${nomes[1]}`;
+  else s = nomes.slice(0, -1).join(", ") + `, ${L.e} ` + nomes[nomes.length - 1];
+  if (org) s += L.chiOrg(l.length);
   return s;
 }
 
@@ -259,37 +297,37 @@ function abnt(ref) {
 }
 
 /* ---------- APA 7 ---------- */
-function apaData(r, completa) {
-  if (!r.ano) return "s.d.";
-  if (completa && r.mesN) return `${r.ano}, ${r.diaN ? r.diaN + " de " : ""}${MESES_EXT[r.mesN - 1]}`;
+function apaData(r, completa, L) {
+  if (!r.ano) return L.sd;
+  if (completa && r.mesN) return L.dataApa(r.ano, r.mesN, r.diaN);
   return r.ano;
 }
-function edApa(e) {
+function edApa(e, L) {
   const n = edicaoNum(e);
-  return n ? `${n}ª ed.` : limpo(e);
+  return n ? L.ed(n) : limpo(e);
 }
 
-function apa(ref) {
+function apa(ref, L = TERMOS[linguaEstilos]) {
   const r = preparar(ref);
-  const aut = listaApa(r.autores, r.org && r.tipo === "livro");
+  const aut = listaApa(r.autores, r.org && r.tipo === "livro", L);
   const titulo = r.titulo + (r.subtitulo ? ": " + r.subtitulo : "");
   const link = r.doi ? "https://doi.org/" + r.doi : r.url;
   const lk = link ? esc(link) : "";
-  const quando = (completa) => `(${esc(apaData(r, completa))}).`;
+  const quando = (completa) => `(${esc(apaData(r, completa, L))}).`;
   const pg = paginas(r.paginas, "–");
   let h = "";
 
   if (r.tipo === "livro") {
-    const ed = r.edicao ? ` (${esc(edApa(r.edicao))})` : "";
+    const ed = r.edicao ? ` (${esc(edApa(r.edicao, L))})` : "";
     h = aut
       ? unir([pontuar(esc(aut)), quando(false), `<i>${esc(titulo)}</i>${ed}.`, pontuar(esc(r.editora)), lk], " ")
       : unir([`<i>${esc(titulo)}</i>${ed}.`, quando(false), pontuar(esc(r.editora)), lk], " ");
   } else if (r.tipo === "capitulo") {
     const orgs = r.orgs.length ? r.orgs : r.autores;
-    const ed = unir([r.edicao ? esc(edApa(r.edicao)) : "", pg.texto ? `pp. ${esc(pg.texto)}` : ""], ", ");
+    const ed = unir([r.edicao ? esc(edApa(r.edicao, L)) : "", pg.texto ? `pp. ${esc(pg.texto)}` : ""], ", ");
     const lista = orgs.map(nomeApaDireto);
     const orgTxt = lista.length > 1 ? lista.slice(0, -1).join(", ") + " & " + lista[lista.length - 1] : lista.join("");
-    const rot = r.orgs.length ? (r.orgs.length > 1 ? " (Orgs.)" : " (Org.)") : "";
+    const rot = r.orgs.length ? L.apaOrg(r.orgs.length) : "";
     const em = r.obra ? `In ${esc(orgTxt)}${rot}, <i>${esc(r.obra)}</i>${ed ? ` (${ed})` : ""}.` : "";
     h = unir([aut ? pontuar(esc(aut)) : "", quando(false), pontuar(esc(r.titulo + (r.subtitulo ? ": " + r.subtitulo : ""))), em, pontuar(esc(r.editora)), lk], " ");
   } else if (r.tipo === "artigo") {
@@ -302,65 +340,63 @@ function apa(ref) {
       ? unir([pontuar(esc(aut)), quando(true), pontuar(`<i>${esc(titulo)}</i>`), igual ? "" : pontuar(esc(r.site)), lk], " ")
       : unir([pontuar(`<i>${esc(titulo)}</i>`), quando(true), pontuar(esc(r.site)), lk], " ");
   } else if (r.tipo === "tese") {
-    const { tipo, grau } = tipoTrabalho(r);
-    const colch = `[${esc(tipo)} de ${esc(grau.toLowerCase())}${r.instituicao ? ", " + esc(r.instituicao) : ""}]`;
+    const colch = `[${esc(trabalhoTxt(r, L, "apa", true))}${r.instituicao ? ", " + esc(r.instituicao) : ""}]`;
     h = unir([aut ? pontuar(esc(aut)) : "", quando(false), `<i>${esc(titulo)}</i> ${colch}.`, lk], " ");
   }
   return h;
 }
 
 /* ---------- MLA 9 ---------- */
-function mlaData(r, completa) {
+function mlaData(r, completa, L) {
   if (!r.ano) return "";
-  if (completa && r.mesN) return unir([r.diaN ? String(r.diaN) : "", MESES_ABNT[r.mesN - 1], r.ano], " ");
+  if (completa && r.mesN) return unir([r.diaN ? String(r.diaN) : "", L.mesMla(r.mesN), r.ano], " ");
   return r.ano;
 }
 const aspas = (t) => (/[.?!,]$/.test(t) ? `“${esc(t)}”` : `“${esc(t)}.”`);
 
-function mla(ref) {
+function mla(ref, L = TERMOS[linguaEstilos]) {
   const r = preparar(ref);
-  const aut = listaMla(r.autores, r.org && r.tipo === "livro");
+  const aut = listaMla(r.autores, r.org && r.tipo === "livro", L);
   const titulo = r.titulo + (r.subtitulo ? ": " + r.subtitulo : "");
   const link = urlEfetiva(r);
   const lk = link ? pontuar(esc(link)) : "";
   const pg = paginas(r.paginas, "-");
-  const ed = r.edicao ? (edicaoNum(r.edicao) ? `${edicaoNum(r.edicao)}ª ed.` : limpo(r.edicao)) : "";
-  const acesso = link && r.acessoD ? `Acesso em ${r.acessoD.dia} ${MESES_ABNT[r.acessoD.mes - 1]} ${r.acessoD.ano}.` : "";
+  const ed = r.edicao ? (edicaoNum(r.edicao) ? L.ed(edicaoNum(r.edicao)) : limpo(r.edicao)) : "";
+  const acesso = link && r.acessoD ? L.acesso(r.acessoD.dia, r.acessoD.mes, r.acessoD.ano) : "";
   const a = aut ? pontuar(esc(aut)) : "";
   let h = "";
 
   if (r.tipo === "livro") {
     h = unir([a, pontuar(`<i>${esc(titulo)}</i>`), pontuar(unir([esc(ed), esc(r.editora), esc(r.ano)], ", ")), lk], " ");
   } else if (r.tipo === "capitulo") {
-    const org = r.orgs.length ? `organizado por ${esc(listaDireta(r.orgs, "e"))}` : "";
-    h = unir([a, aspas(titulo), pontuar(unir([`<i>${esc(r.obra)}</i>`, org, esc(r.editora), esc(r.ano), pg.texto ? `p. ${esc(pg.texto)}` : ""], ", ")), lk], " ");
+    const org = r.orgs.length ? `${L.organizadoPor} ${esc(listaDireta(r.orgs, L.e))}` : "";
+    h = unir([a, aspas(titulo), pontuar(unir([`<i>${esc(r.obra)}</i>`, org, esc(r.editora), esc(r.ano), pg.texto ? esc(L.pag(pg.texto)) : ""], ", ")), lk], " ");
   } else if (r.tipo === "artigo") {
-    const miolo = unir([`<i>${esc(r.periodico)}</i>`, r.volume ? `v. ${esc(r.volume)}` : "", r.numero ? `n. ${esc(r.numero)}` : "", esc(r.ano), pg.texto ? `p. ${esc(pg.texto)}` : ""], ", ");
+    const miolo = unir([`<i>${esc(r.periodico)}</i>`, r.volume ? `${L.vol} ${esc(r.volume)}` : "", r.numero ? `${L.num} ${esc(r.numero)}` : "", esc(r.ano), pg.texto ? esc(L.pag(pg.texto)) : ""], ", ");
     h = unir([a, aspas(titulo), pontuar(miolo), lk], " ");
   } else if (r.tipo === "site") {
-    h = unir([a, aspas(titulo), pontuar(unir([`<i>${esc(r.site)}</i>`, esc(mlaData(r, true)), esc(link)], ", ")), acesso], " ");
+    h = unir([a, aspas(titulo), pontuar(unir([`<i>${esc(r.site)}</i>`, esc(mlaData(r, true, L)), esc(link)], ", ")), acesso], " ");
   } else if (r.tipo === "tese") {
-    const { tipo, grau } = tipoTrabalho(r);
-    h = unir([a, pontuar(`<i>${esc(titulo)}</i>`), esc(r.ano) ? esc(r.ano) + "." : "", pontuar(unir([esc(r.instituicao), `${esc(tipo)} de ${esc(grau)}`], ", ")), lk], " ");
+    h = unir([a, pontuar(`<i>${esc(titulo)}</i>`), esc(r.ano) ? esc(r.ano) + "." : "", pontuar(unir([esc(r.instituicao), esc(trabalhoTxt(r, L, "mla", false))], ", ")), lk], " ");
   }
   return h;
 }
 
 /* ---------- Chicago 17 (bibliografia) ---------- */
-function chicagoData(r) {
+function chicagoData(r, L) {
   if (!r.ano) return "";
-  if (r.mesN) return `${r.diaN ? r.diaN + " de " : ""}${MESES_EXT[r.mesN - 1]} de ${r.ano}`;
+  if (r.mesN) return L.dataChi(r.ano, r.mesN, r.diaN);
   return r.ano;
 }
 
-function chicago(ref) {
+function chicago(ref, L = TERMOS[linguaEstilos]) {
   const r = preparar(ref);
-  const aut = listaChicago(r.autores, r.org && r.tipo === "livro");
+  const aut = listaChicago(r.autores, r.org && r.tipo === "livro", L);
   const titulo = r.titulo + (r.subtitulo ? ": " + r.subtitulo : "");
   const link = urlEfetiva(r);
   const lk = link ? pontuar(esc(link)) : "";
   const pg = paginas(r.paginas, "–");
-  const ed = r.edicao ? (edicaoNum(r.edicao) ? `${edicaoNum(r.edicao)}ª ed.` : limpo(r.edicao)) : "";
+  const ed = r.edicao ? (edicaoNum(r.edicao) ? L.ed(edicaoNum(r.edicao)) : limpo(r.edicao)) : "";
   const pub = () => {
     const lp = unir([esc(r.local), esc(r.editora)], ": ");
     return pontuar(unir([lp, esc(r.ano)], ", "));
@@ -371,18 +407,17 @@ function chicago(ref) {
   if (r.tipo === "livro") {
     h = unir([a, pontuar(`<i>${esc(titulo)}</i>`), ed ? pontuar(esc(ed)) : "", pub(), lk], " ");
   } else if (r.tipo === "capitulo") {
-    const org = r.orgs.length ? `organizado por ${esc(listaDireta(r.orgs, "e"))}` : "";
+    const org = r.orgs.length ? `${L.organizadoPor} ${esc(listaDireta(r.orgs, L.e))}` : "";
     const em = pontuar(unir([`In <i>${esc(r.obra)}</i>`, org, pg.texto ? esc(pg.texto) : ""], ", "));
     h = unir([a, aspas(titulo), em, pub(), lk], " ");
   } else if (r.tipo === "artigo") {
-    const vn = unir([esc(r.volume), r.numero ? `n. ${esc(r.numero)}` : ""], ", ");
+    const vn = unir([esc(r.volume), r.numero ? `${L.num} ${esc(r.numero)}` : ""], ", ");
     let miolo = `<i>${esc(r.periodico)}</i>` + (vn ? " " + vn : "") + (r.ano ? ` (${esc(r.ano)})` : "") + (pg.texto ? `: ${esc(pg.texto)}` : "");
     h = unir([a, aspas(titulo), pontuar(miolo), lk], " ");
   } else if (r.tipo === "site") {
-    h = unir([a, aspas(titulo), pontuar(esc(r.site)), chicagoData(r) ? pontuar(esc(chicagoData(r))) : "", lk], " ");
+    h = unir([a, aspas(titulo), pontuar(esc(r.site)), chicagoData(r, L) ? pontuar(esc(chicagoData(r, L))) : "", lk], " ");
   } else if (r.tipo === "tese") {
-    const { tipo, grau } = tipoTrabalho(r);
-    h = unir([a, aspas(titulo), pontuar(unir([`${esc(tipo)} de ${esc(grau.toLowerCase())}`, esc(r.instituicao), esc(r.ano)], ", ")), lk], " ");
+    h = unir([a, aspas(titulo), pontuar(unir([esc(trabalhoTxt(r, L, "chi", true)), esc(r.instituicao), esc(r.ano)], ", ")), lk], " ");
   }
   return h;
 }
@@ -394,8 +429,8 @@ const ESTILOS = {
   chicago: { nome: "Chicago 17ª edição (bibliografia)", fn: chicago }
 };
 
-function formatar(ref, estilo) {
-  const html = ESTILOS[estilo].fn(ref);
+function formatar(ref, estilo, lingua) {
+  const html = estilo === "abnt" ? abnt(ref) : ESTILOS[estilo].fn(ref, TERMOS[lingua] || TERMOS[linguaEstilos]);
   return { html, texto: txt(html) };
 }
 
@@ -609,7 +644,7 @@ function doiParaRef(m) {
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     formatar, abnt, apa, mla, chicago, pendencias, bibtex, ris, endnote, refworks, doiParaRef,
-    parseNome, iniciais, lerAutores, preparar, ajustarTitulo, normalizarDoi, entradaPorTitulo, txt, ESTILOS, EXPORTACOES, TIPOS
+    parseNome, iniciais, lerAutores, preparar, ajustarTitulo, normalizarDoi, entradaPorTitulo, txt, ESTILOS, EXPORTACOES, TIPOS, TERMOS, definirLingua
   };
 }
 
@@ -624,6 +659,19 @@ if (typeof document !== "undefined") {
     let editando = -1;
 
     try { lista = JSON.parse(localStorage.getItem(CHAVE) || "[]"); if (!Array.isArray(lista)) lista = []; } catch (e) { lista = []; }
+
+    // Idioma dos termos em APA, MLA e Chicago (padrão: inglês, como nos manuais).
+    const selLingua = $("lingua-estilos");
+    try { definirLingua(localStorage.getItem("kp_ref_lingua") || "en"); } catch (e) { /* ok */ }
+    if (selLingua) {
+      selLingua.value = linguaEstilos;
+      selLingua.addEventListener("change", () => {
+        definirLingua(selLingua.value);
+        try { localStorage.setItem("kp_ref_lingua", linguaEstilos); } catch (e) { /* ok */ }
+        atualizar();
+        desenharLista();
+      });
+    }
 
     function ler() {
       const ref = {};
