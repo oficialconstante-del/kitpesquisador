@@ -45,6 +45,31 @@
   const faixa = (p, aberto, fmt) => `[${p.de ? fmt(p.de, "de") : aberto} TO ${p.ate ? fmt(p.ate, "ate") : aberto}]`;
   const soAno = (a) => String(a);
 
+  // Campos de busca (autor, título, publicação, ISSN, palavras-chave): limpeza para a sintaxe Lucene/Solr.
+  const limpo = (t) => String(t || "").replace(/[()"\[\]{}:^~*?\\/!+]/g, " ").replace(/\s+/g, " ").trim();
+  const frase = (t) => `"${limpo(t)}"`;
+  const palavras = (t) => limpo(t).split(" ").filter(Boolean);
+  const palavrasE = (t) => {
+    const w = palavras(t);
+    return w.length > 1 ? `(${w.join(" AND ")})` : w[0] || "";
+  };
+  const ROTULO_CAMPO = { aut: "autor", tit: "título", pub: "publicação", issn: "ISSN", kw: "palavras-chave" };
+  const CAMPOS = ["aut", "tit", "pub", "issn", "kw"];
+  const temCampos = (p) => CAMPOS.some((k) => p[k]);
+  // Nomes dos campos preenchidos que a fonte não consegue usar.
+  const semCampo = (p, aceitos) => CAMPOS.filter((k) => p[k] && !aceitos.includes(k)).map((k) => ROTULO_CAMPO[k]);
+  // Junta o termo geral e a cláusula de cada campo preenchido (na sintaxe da base, dada em `mapa`).
+  function composto(p, mapa) {
+    const partes = [];
+    if (p.q) partes.push(`(${p.q})`);
+    for (const k of CAMPOS) {
+      if (!p[k] || !mapa[k]) continue;
+      const c = mapa[k](p[k]);
+      if (c) partes.push(c);
+    }
+    return partes;
+  }
+
   const ISO3 = { pt: "por", en: "eng", es: "spa", fr: "fra", de: "deu", it: "ita" };
   const NOME_IDIOMA = { pt: "Portuguese", en: "English", es: "Spanish", fr: "French", de: "German", it: "Italian" };
 
@@ -65,14 +90,27 @@
     suporte: ["idioma", "br", "ord", "oa"],
     // Só tem teses e dissertações: outro tipo não retorna nada.
     ignorados(p) {
-      const l = [];
+      const l = semCampo(p, ["aut", "tit", "kw"]);
       if (p.area) l.push("área");
       if (p.ord === "citacoes") l.push("ordenação");
       return l;
     },
     url(p, base) {
       if (p.tipo && p.tipo !== "tese") return null;
-      const partes = [`lookfor=${enc(p.q)}`, "type=AllFields", `limit=${POR_PAGINA}`, `page=${p.pag}`];
+      const partes = [];
+      if (p.aut || p.tit || p.kw) {
+        // Busca avançada do VuFind: um par (termo, campo) para cada campo preenchido, unidos por AND.
+        const pares = [];
+        if (p.q) pares.push(["AllFields", p.q]);
+        if (p.aut) pares.push(["Author", p.aut]);
+        if (p.tit) pares.push(["Title", p.tit]);
+        if (p.kw) pares.push(["Subject", p.kw]);
+        for (const [campo, v] of pares) partes.push(`lookfor0%5B%5D=${enc(v)}`, `type0%5B%5D=${campo}`);
+        partes.push("join=AND");
+      } else {
+        partes.push(`lookfor=${enc(p.q)}`, "type=AllFields");
+      }
+      partes.push(`limit=${POR_PAGINA}`, `page=${p.pag}`);
       if (p.de || p.ate) partes.push(`filter%5B%5D=${enc(`publishDate:"${faixa(p, "*", soAno)}"`)}`);
       if (p.idioma && ISO3[p.idioma]) partes.push(`filter%5B%5D=${enc(`language:"${ISO3[p.idioma]}"`)}`);
       const ordem = { recentes: "year", antigos: "year asc" }[p.ord];
@@ -127,11 +165,17 @@
     },
     url(p, base) {
       if (p.tipo && p.tipo !== "artigo") return null; // só artigos
-      let q = `(${p.q})`;
+      const partes = composto(p, {
+        aut: (v) => `bibjson.author.name:${frase(v)}`,
+        tit: (v) => `bibjson.title:${palavrasE(v)}`,
+        pub: (v) => `bibjson.journal.title:${frase(v)}`,
+        issn: (v) => `bibjson.journal.issns:${frase(v)}`,
+        kw: (v) => `bibjson.keywords:${palavrasE(v)}`,
+      });
       // O DOAJ não aceita curinga (*) nos intervalos: usa anos-limite.
-      if (p.de || p.ate) q += ` AND bibjson.year:[${p.de || 1000} TO ${p.ate || 2100}]`;
-      if (p.idioma) q += ` AND bibjson.journal.language:${p.idioma.toUpperCase()}`;
-      return `${base.replace(/\/$/, "")}/api/search/articles/${enc(q)}?pageSize=${POR_PAGINA}&page=${p.pag}`;
+      if (p.de || p.ate) partes.push(`bibjson.year:[${p.de || 1000} TO ${p.ate || 2100}]`);
+      if (p.idioma) partes.push(`bibjson.journal.language:${p.idioma.toUpperCase()}`);
+      return `${base.replace(/\/$/, "")}/api/search/articles/${enc(partes.join(" AND "))}?pageSize=${POR_PAGINA}&page=${p.pag}`;
     },
     extrair(d) {
       return { total: (d && d.total) || 0, itens: (d && d.results) || [] };
@@ -186,7 +230,17 @@
       return l;
     },
     url(p, base) {
-      const partes = [`q=${enc(p.q)}`, "wt=json", `rows=${POR_PAGINA}`, `start=${(p.pag - 1) * POR_PAGINA}`, `fl=${enc(CAMPOS_HAL)}`];
+      let q = p.q;
+      if (temCampos(p)) {
+        q = composto(p, {
+          aut: (v) => `authFullName_t:${palavrasE(v)}`,
+          tit: (v) => `title_t:${palavrasE(v)}`,
+          pub: (v) => `journalTitle_t:${palavrasE(v)}`,
+          issn: (v) => `journalIssn_s:${frase(v)}`,
+          kw: (v) => `keyword_t:${palavrasE(v)}`,
+        }).join(" AND ");
+      }
+      const partes = [`q=${enc(q)}`, "wt=json", `rows=${POR_PAGINA}`, `start=${(p.pag - 1) * POR_PAGINA}`, `fl=${enc(CAMPOS_HAL)}`];
       if (p.de || p.ate) partes.push(`fq=${enc(`producedDateY_i:${faixa(p, "*", soAno)}`)}`);
       if (p.idioma) partes.push(`fq=${enc(`language_s:${p.idioma}`)}`);
       if (p.oa) partes.push(`fq=${enc("openAccess_bool:true")}`);
@@ -240,10 +294,16 @@
       if (p.area) l.push("área");
       if (p.br) l.push("instituição no Brasil");
       if (p.tipo && !TIPOS_OPENAIRE[p.tipo]) l.push("tipo");
-      return l;
+      return l.concat(semCampo(p, ["aut", "tit", "pub", "kw"]));
     },
     url(p, base) {
-      const partes = [`search=${enc(p.q)}`, "type=publication", `pageSize=${POR_PAGINA}`, `page=${p.pag}`];
+      const partes = [];
+      if (p.q) partes.push(`search=${enc(p.q)}`);
+      partes.push("type=publication", `pageSize=${POR_PAGINA}`, `page=${p.pag}`);
+      if (p.aut) partes.push(`authorFullName=${enc(limpo(p.aut))}`);
+      if (p.tit) partes.push(`mainTitle=${enc(limpo(p.tit))}`);
+      if (p.kw) partes.push(`subjects=${enc(limpo(p.kw))}`);
+      if (p.pub) partes.push(`publisher=${enc(limpo(p.pub))}`);
       if (p.de) partes.push(`fromPublicationYear=${p.de}`);
       if (p.ate) partes.push(`toPublicationYear=${p.ate}`);
       if (p.idioma && NOME_IDIOMA[p.idioma]) partes.push(`language=${NOME_IDIOMA[p.idioma]}`);
@@ -315,13 +375,20 @@
       return l;
     },
     url(p, base) {
-      if (p.tipo && p.tipo !== "artigo" && p.tipo !== "preprint") return null;
-      const f = [`(${p.q})`];
+      if (p.tipo && p.tipo !== "artigo" && p.tipo !== "preprint" && p.tipo !== "revisao") return null;
+      const f = composto(p, {
+        aut: (v) => `AUTH:${frase(v)}`,
+        tit: (v) => palavras(v).map((w) => `TITLE:${w}`).join(" AND "),
+        pub: (v) => `JOURNAL:${frase(v)}`,
+        issn: (v) => `ISSN:${limpo(v)}`,
+        kw: (v) => `KW:${frase(v)}`,
+      });
       if (p.de || p.ate) f.push(`PUB_YEAR:${faixa(p, "*", soAno)}`);
       if (p.idioma && ISO_EPMC[p.idioma]) f.push(`LANG:${ISO_EPMC[p.idioma]}`);
       if (p.oa) f.push("OPEN_ACCESS:y");
       if (p.tipo === "preprint") f.push("SRC:PPR");
       else if (p.tipo === "artigo") f.push("NOT SRC:PPR");
+      else if (p.tipo === "revisao") f.push('PUB_TYPE:"Review"');
       let q = f.join(" AND ");
       const ordem = { citacoes: "sort_cited:y", recentes: "sort_date:y", antigos: "sort_date:y" }[p.ord];
       if (ordem) q += ` ${ordem}`;
@@ -386,10 +453,19 @@
       if (p.area) l.push("área");
       if (p.oa) l.push("acesso aberto");
       if (p.br) l.push("instituição no Brasil");
-      return l;
+      if (p.tipo && !TIPOS_DATACITE[p.tipo]) l.push("tipo");
+      return l.concat(semCampo(p, ["aut", "tit", "kw"]));
     },
     url(p, base) {
-      const partes = [`query=${enc(p.q)}`, `page%5Bsize%5D=${POR_PAGINA}`, `page%5Bnumber%5D=${p.pag}`];
+      let q = p.q;
+      if (temCampos(p)) {
+        q = composto(p, {
+          aut: (v) => `creators.name:${frase(v)}`,
+          tit: (v) => `titles.title:${palavrasE(v)}`,
+          kw: (v) => `subjects.subject:${palavrasE(v)}`,
+        }).join(" AND ");
+      }
+      const partes = [`query=${enc(q)}`, `page%5Bsize%5D=${POR_PAGINA}`, `page%5Bnumber%5D=${p.pag}`];
       if (p.de || p.ate) partes.push(`published=${p.de || 1000},${p.ate || 2100}`);
       if (p.idioma) partes.push(`language=${p.idioma}`);
       if (p.tipo && TIPOS_DATACITE[p.tipo]) partes.push(`resource-type-id=${TIPOS_DATACITE[p.tipo]}`);
@@ -451,11 +527,18 @@
       if (p.area) l.push("área");
       if (p.br) l.push("instituição no Brasil");
       if (p.ord === "citacoes") l.push("ordenação");
-      return l;
+      if (p.tipo && !TIPOS_ZENODO[p.tipo]) l.push("tipo");
+      return l.concat(semCampo(p, ["aut", "tit", "pub", "kw"]));
     },
     url(p, base) {
-      let q = `(${p.q})`;
-      if (p.de || p.ate) q += ` AND publication_date:[${p.de ? p.de + "-01-01" : "*"} TO ${p.ate ? p.ate + "-12-31" : "*"}]`;
+      const cl = composto(p, {
+        aut: (v) => `creators.name:${frase(v)}`,
+        tit: (v) => `title:${palavrasE(v)}`,
+        pub: (v) => `journal.title:${frase(v)}`,
+        kw: (v) => `keywords:${palavrasE(v)}`,
+      });
+      if (p.de || p.ate) cl.push(`publication_date:[${p.de ? p.de + "-01-01" : "*"} TO ${p.ate ? p.ate + "-12-31" : "*"}]`);
+      const q = cl.join(" AND ");
       const partes = [`q=${enc(q)}`, "type=publication", `size=${POR_PAGINA}`, `page=${p.pag}`];
       if (p.tipo && TIPOS_ZENODO[p.tipo]) partes.push(`subtype=${TIPOS_ZENODO[p.tipo]}`);
       if (p.oa) partes.push("access_right=open");
@@ -513,6 +596,7 @@
     },
     autorVirgula,
     semHtml,
+    semCampo,
   };
 
   if (typeof module !== "undefined" && module.exports) module.exports = api;
