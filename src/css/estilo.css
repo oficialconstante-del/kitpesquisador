@@ -754,3 +754,23 @@ summary { padding: 0.15rem 0; }
 .metrica { border: 1px solid var(--cor-borda, #d9dde5); border-radius: 8px; padding: .6rem .8rem; background: var(--cor-fundo-suave, rgba(0,0,0,.02)); }
 .metrica dt { font-size: .8rem; color: var(--cor-texto-suave, #5b6475); cursor: help; }
 .metrica dd { margin: .15rem 0 0; font-size: 1.2rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Filtros: larguras proporcionais ao conteúdo (grade de 12 colunas) e campos mais baixos */
+.grade-filtros { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--espaco-2) var(--espaco-3); }
+.grade-filtros > .c2 { grid-column: span 2; }
+.grade-filtros > .c3 { grid-column: span 3; }
+.grade-filtros > .c4 { grid-column: span 4; }
+.grade-filtros > .c5 { grid-column: span 5; }
+.buscador .grade-filtros select, .buscador .grade-filtros input[type="number"], .buscador .grade-filtros input[type="text"] {
+  min-height: calc(var(--altura-campo) * 0.75); padding: 0.3rem var(--espaco-3); font-size: 0.95rem;
+}
+.buscador .marcadores + fieldset.fontes, .buscador fieldset.fontes { margin-top: var(--espaco-4); }
+@media (max-width: 52rem) {
+  .grade-filtros { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .grade-filtros > .c2 { grid-column: span 3; }
+  .grade-filtros > .c3, .grade-filtros > .c4, .grade-filtros > .c5 { grid-column: span 3; }
+  .grade-filtros > .c5, .grade-filtros > .c4 { grid-column: span 6; }
+}
+@media (max-width: 34rem) {
+  .grade-filtros > * { grid-column: 1 / -1 !important; }
+}
