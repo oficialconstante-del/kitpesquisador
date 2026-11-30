@@ -225,4 +225,57 @@ teste("links para outras bases", () => {
   for (const b of bases) assert.ok(b.url.startsWith("https://"));
 });
 
+// ---------- fusão de resultados e lista ABNT ----------
+const obra = (extra) => ({ id: "", titulo: "A história das ideias", autores: [{ nome: "Maria Silva" }], fonte: "", ano: 2020, tipo: "", idioma: "", doi: "", url: "", urlAberta: "", aberto: false, citacoes: 0, resumo: "", volume: "", numero: "", paginas: "", ...extra });
+
+teste("fusão: mesmo DOI vira um só cartão com os melhores metadados e os links de todas as bases", () => {
+  const oa = obra({ id: "https://openalex.org/W1", doi: "10.1/abc", autores: [{ nome: "M. Silva" }], citacoes: 10, resumo: "curto", url: "https://editora.org/a" });
+  const cr = obra({ doi: "10.1/ABC", autores: [{ nome: "Maria Silva" }, { nome: "João Souza" }], citacoes: 4, resumo: "um resumo bem mais completo", fonte: "Revista X", url: "https://doi.org/10.1/abc" });
+  const s2 = obra({ doi: "10.1/abc", urlS2: "https://www.semanticscholar.org/paper/1", url: "https://doi.org/10.1/abc", aberto: true, urlAberta: "https://x.org/a.pdf" });
+  const m = B.mesclarResultados([{ fonte: "openalex", resultados: [oa] }, { fonte: "crossref", resultados: [cr] }, { fonte: "semantic", resultados: [s2] }], "relevancia");
+  assert.equal(m.length, 1);
+  const r = m[0];
+  assert.deepEqual(r.fontes, ["openalex", "crossref", "semantic"]);
+  assert.equal(r.autores.length, 2);
+  assert.equal(r.citacoes, 10);
+  assert.equal(r.resumo, "um resumo bem mais completo");
+  assert.equal(r.fonte, "Revista X");
+  assert.equal(r.aberto, true);
+  assert.equal(r.urlAberta, "https://x.org/a.pdf");
+  assert.equal(r.url, "https://doi.org/10.1/abc");
+  const urls = r.links.map((l) => l.url);
+  assert.deepEqual(urls, ["https://openalex.org/W1", "https://www.semanticscholar.org/paper/1"]);
+});
+teste("fusão: sem DOI em um dos registros, casa por título e ano; o DOI é aproveitado", () => {
+  const a = obra({ titulo: "A História das Ideias" });
+  const b = obra({ titulo: "a historia das ideias.", doi: "10.2/x" });
+  const m = B.mesclarResultados([{ fonte: "openalex", resultados: [a] }, { fonte: "crossref", resultados: [b] }], "relevancia");
+  assert.equal(m.length, 1);
+  assert.equal(m[0].doi, "10.2/x");
+});
+teste("fusão: DOIs diferentes não são fundidos, mesmo com o mesmo título", () => {
+  const a = obra({ doi: "10.1/preprint" });
+  const b = obra({ doi: "10.1/publicado" });
+  assert.equal(B.mesclarResultados([{ fonte: "openalex", resultados: [a] }, { fonte: "crossref", resultados: [b] }], "relevancia").length, 2);
+});
+teste("fusão: título com subtítulo vence o truncado", () => {
+  const a = obra({ titulo: "A história", doi: "10.3/y" });
+  const b = obra({ titulo: "A história: um estudo", doi: "10.3/y" });
+  assert.equal(B.mesclarResultados([{ fonte: "openalex", resultados: [a] }, { fonte: "crossref", resultados: [b] }], "relevancia")[0].titulo, "A história: um estudo");
+});
+teste("lista ABNT sai em ordem alfabética e termina com quebra de linha", () => {
+  const l = B.listaAbntResultados([
+    obra({ titulo: "Zebra", autores: [{ nome: "Zélia Costa" }], fonte: "Rev" }),
+    obra({ titulo: "Alfa", autores: [{ nome: "Ana Lima" }], fonte: "Rev" }),
+  ]);
+  assert.ok(l.indexOf("COSTA") >= 0 && l.indexOf("COSTA") < l.indexOf("LIMA"));
+  assert.ok(l.endsWith("\n"));
+});
+
+teste("contagem de filtros ativos para o selo do painel", () => {
+  assert.equal(B.contarFiltros(B.normalizarParametros({ q: "x" })), 0);
+  assert.equal(B.contarFiltros(B.normalizarParametros({ q: "x", de: "2000", ate: "2020", oa: "1", idioma: "pt" })), 4);
+  assert.equal(B.contarFiltros(B.normalizarParametros({ q: "x", fonte: "openalex,crossref" })), 1);
+});
+
 console.log(`\n${ok} testes do buscador passaram.`);
