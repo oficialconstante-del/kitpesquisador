@@ -6,7 +6,7 @@
   "scripts": {
     "start": "eleventy --serve",
     "build": "eleventy",
-    "test": "node tests/test-ferramentas.js && node tests/test-buscador.js && node tests/test-pesquisa.js"
+    "test": "node tests/test-ferramentas.js && node tests/test-buscador.js && node tests/test-pesquisa.js && node tests/test-fontes-extras.js"
   },
   "dependencies": {
     "sharp": "^0.35.5"
