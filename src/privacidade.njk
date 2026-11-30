@@ -14,14 +14,19 @@ permalink: /privacidade/
   <p>As ferramentas deste site funcionam no seu navegador. Os textos e as notas que você digita não são enviados, armazenados ou lidos por nós.</p>
 
   <h2>O buscador acadêmico</h2>
-  <p>Quando você pesquisa, o termo e os filtros são enviados pelo seu navegador diretamente ao OpenAlex ou ao Crossref, conforme a fonte escolhida. Essas organizações recebem a consulta e o seu endereço de IP e têm políticas próprias de privacidade. O Kit Pesquisador não recebe nem guarda as suas pesquisas. Os links para outras bases (Google Acadêmico, SciELO e demais) levam você a sites de terceiros, que seguem as próprias políticas.</p>
+  <p>Quando você pesquisa, o termo e os filtros são enviados pelo seu navegador diretamente ao OpenAlex, ao Crossref ou ao Semantic Scholar, conforme as fontes escolhidas. Essas organizações recebem a consulta e o seu endereço de IP e têm políticas próprias de privacidade. O Kit Pesquisador não recebe nem guarda as suas pesquisas. Os links para outras bases (Google Acadêmico, SciELO e demais) levam você a sites de terceiros, que seguem as próprias políticas.</p>
   <p>Se você informar uma chave de API do OpenAlex em "Opções avançadas", ela fica salva apenas no armazenamento local do seu navegador e é enviada somente ao OpenAlex. Você pode apagá-la a qualquer momento esvaziando o campo.</p>
 
   <h2>Cookies e anúncios</h2>
   <p>No momento, este site não exibe anúncios. Se isso mudar, esta política será atualizada antes e o site passará a pedir o seu consentimento para cookies de publicidade, conforme a lei.</p>
 
   <h2>Estatísticas de acesso</h2>
-  <p>Podemos usar ferramentas de medição de audiência (por exemplo, o Google Search Console ou o Google Analytics) para entender quais páginas são mais visitadas. Essas ferramentas podem coletar dados como o tipo de dispositivo, a página visitada e a localização aproximada.</p>
+  {% if site.goatcounter %}
+  <p>Para saber quais páginas e ferramentas são usadas, o site usa o <a href="https://www.goatcounter.com/" rel="noopener noreferrer">GoatCounter</a>, um serviço de estatísticas que não usa cookies nem outro armazenamento no seu navegador e não guarda o seu endereço de IP. Ele registra, de forma agregada, a página visitada (sem os termos de busca), o site de origem, o tipo de navegador e de sistema, o tamanho da tela, o idioma e a localização aproximada (país), além de contagens de ações como "copiar referência" ou "baixar fichamento". O conteúdo que você digita nas ferramentas nunca é enviado. Detalhes na <a href="https://www.goatcounter.com/help/privacy" rel="noopener noreferrer">política de privacidade do GoatCounter</a>.</p>
+  {% else %}
+  <p>No momento, o site não usa ferramentas de estatísticas de acesso. Se passar a usar, esta política será atualizada antes.</p>
+  {% endif %}
+  <p>O site também pode usar o Google Search Console, que informa ao responsável pelo site como as páginas aparecem nas buscas do Google, a partir de dados do próprio Google, sem nenhum código instalado no seu navegador.</p>
 
   <h2>Seus direitos (LGPD)</h2>
   <p>Conforme a Lei Geral de Proteção de Dados (Lei nº 13.709/2018), você pode solicitar informações sobre dados pessoais tratados, correção ou exclusão. Para isso, escreva para <a href="mailto:{{ site.email }}">{{ site.email }}</a>.</p>
