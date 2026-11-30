@@ -6,81 +6,148 @@ scripts:
   - referencias.js
   - fontes-extras.js
   - buscador.js
+  - buscador-extras.js
 ---
 <h1>Buscador acadêmico</h1>
-<p class="texto">Pesquise artigos, livros, capítulos e teses em milhões de registros de treze bases abertas — <strong>OpenAlex</strong>, <strong>Crossref</strong>, <strong>Semantic Scholar</strong>, <strong>BDTD</strong> (teses brasileiras), <strong>Oasisbr</strong> (revistas e repositórios do Brasil), <strong>DOAJ</strong>, <strong>HAL</strong>, <strong>OpenAIRE</strong>, <strong>Europe PMC</strong> (com o PubMed), <strong>DataCite</strong>, <strong>Zenodo</strong>, <strong>Open Library</strong> (livros) e <strong>Internet Archive</strong> (acervo digitalizado) —, filtre por ano, idioma, área e acesso aberto, e copie a referência no formato ABNT ou selecione vários resultados e exporte tudo de uma vez em BibTeX, RIS (Zotero, Mendeley) ou lista ABNT. Quando há PDF de acesso aberto, os botões <strong>Baixar PDF</strong> (verde) e <strong>Visualizar PDF</strong> aparecem ao lado de "Adicionar à lista de referências". A mesma busca também pode ser aberta com um clique no Google Acadêmico, no SciELO, no Academia.edu e em outras bases.</p>
+<p class="texto intro-curta">Pesquise simultaneamente em 13 bases científicas abertas, filtre por acesso aberto e exporte referências em ABNT, BibTeX ou RIS.</p>
 
 <form id="busca" class="buscador cartao" role="search" autocomplete="off"
       data-openalex="{{ site.buscador.openalexBase }}" data-crossref="{{ site.buscador.crossrefBase }}" data-email="{{ site.email }}">
   <label for="q" class="so-leitor-de-tela">Termos de busca</label>
   <div class="linha-busca">
-    <input id="q" name="q" type="search" placeholder="Ex.: historiografia do Brasil Império, filosofia da ciência, Popper" maxlength="300">
+    <input id="q" name="q" type="search" placeholder="Ex.: historiografia do Brasil Império, filosofia da ciência, Popper" maxlength="300" autofocus>
     <button class="botao" type="submit">Buscar</button>
+  </div>
+  <div class="operadores" role="group" aria-label="Inserir operador de busca no campo de termos">
+    <span class="operadores-rotulo">Inserir:</span>
+    <button type="button" class="botao botao-secundario botao-pequeno" data-op=" AND ">+ AND</button>
+    <button type="button" class="botao botao-secundario botao-pequeno" data-op=" OR ">+ OR</button>
+    <button type="button" class="botao botao-secundario botao-pequeno" data-op=" NOT ">+ NOT</button>
+    <button type="button" class="botao botao-secundario botao-pequeno" data-op="&quot;&quot;" data-cursor="-1">"Termo exato"</button>
+  </div>
+  <div id="buscas-recentes" class="buscas-recentes" hidden>
+    <span class="operadores-rotulo">Buscas recentes:</span>
+    <span id="recentes-chips" class="recentes-chips"></span>
+    <button type="button" id="recentes-limpar" class="botao-link">Limpar histórico</button>
   </div>
 
   <div class="filtros" id="filtros">
-    <h2 class="titulo-filtros">Filtros avançados <span id="filtros-contagem" class="selo" hidden></span></h2>
-    <fieldset class="bloco-filtros">
-      <legend>Conteúdo e termos</legend>
-      <div class="grade-filtros">
-        <div class="c4"><label for="tit">Palavras do título</label><input id="tit" type="text" maxlength="200" placeholder="Ex.: microhistória"></div>
-        <div class="c8"><label for="kw">Palavras-chave</label>
-          <div class="linha-kw">
-            <input id="kw" type="text" maxlength="200" placeholder="Ex.: história global, historiografia (separe por vírgula)">
-            <select id="kwop" aria-label="Combinação das palavras-chave"><option value="AND">Todas (AND)</option><option value="OR">Qualquer uma (OR)</option></select>
+    <h2 class="titulo-filtros">Filtros <span id="filtros-contagem" class="selo" hidden></span></h2>
+    <div class="grade-filtros filtros-principais">
+      <div class="c3"><label for="de">Ano (de)</label><input id="de" type="number" inputmode="numeric" min="1000" max="2100" placeholder="2010"></div>
+      <div class="c3"><label for="ate">Ano (até)</label><input id="ate" type="number" inputmode="numeric" min="1000" max="2100" placeholder="2025"></div>
+      <div class="c3"><label for="idioma">Idioma</label><select id="idioma"></select></div>
+      <div class="c3"><label for="area">Área do conhecimento</label><select id="area"></select></div>
+    </div>
+    <div class="marcadores">
+      <label class="marcador"><input id="oa" type="checkbox"> Somente acesso aberto</label>
+      <label class="marcador campo-licenca" id="campo-licenca" hidden>Licença <select id="lic" aria-label="Licença aberta"></select></label>
+    </div>
+
+    <div class="acordeoes">
+      <section class="acordeao">
+        <h3><button type="button" class="acordeao-botao" id="ac-bases-b" aria-expanded="false" aria-controls="ac-bases">Bases de dados (13) <span class="selo" id="ac-bases-n"></span></button></h3>
+        <div class="acordeao-painel" id="ac-bases" role="region" aria-labelledby="ac-bases-b" hidden>
+          <div class="presets" role="group" aria-label="Perfis de busca rápida">
+            <button type="button" class="botao botao-secundario botao-pequeno" data-preset="padrao">Padrão (OpenAlex)</button>
+            <button type="button" class="botao botao-secundario botao-pequeno" data-preset="brasil">Pesquisa Brasil (BDTD + Oasisbr + OpenAlex)</button>
+            <button type="button" class="botao botao-secundario botao-pequeno" data-preset="saude">Ciências da Saúde (Europe PMC + OpenAlex)</button>
+            <button type="button" class="botao botao-secundario botao-pequeno" data-preset="livros">Livros e Fontes Primárias (Open Library + Internet Archive)</button>
+            <button type="button" class="botao botao-secundario botao-pequeno" data-preset="todas">Selecionar todas</button>
+            <button type="button" class="botao botao-secundario botao-pequeno" data-preset="limpar" title="Desmarca tudo e deixa só o OpenAlex (é preciso ao menos uma base)">Limpar</button>
+          </div>
+          <fieldset class="fontes">
+            <legend>Fontes dos resultados <span class="dica-fonte">(marque uma ou mais)</span></legend>
+            <div id="fontes" class="marcadores"></div>
+          </fieldset>
+          <p id="nota-fonte" class="aviso" hidden></p>
+        </div>
+      </section>
+
+      <section class="acordeao">
+        <h3><button type="button" class="acordeao-botao" id="ac-termos-b" aria-expanded="false" aria-controls="ac-termos">Termos e palavras-chave</button></h3>
+        <div class="acordeao-painel" id="ac-termos" role="region" aria-labelledby="ac-termos-b" hidden>
+          <div class="grade-filtros">
+            <div class="c4"><label for="tit">Palavras do título</label><input id="tit" type="text" maxlength="200" placeholder="Ex.: microhistória"></div>
+            <div class="c8"><label for="kw">Palavras-chave</label>
+              <div class="linha-kw">
+                <input id="kw" type="text" maxlength="200" placeholder="Ex.: história global, historiografia (separe por vírgula)">
+                <select id="kwop" aria-label="Combinação das palavras-chave"><option value="AND">Todas (AND)</option><option value="OR">Qualquer uma (OR)</option></select>
+              </div>
+            </div>
+            <div class="c8"><label for="excluir">Excluir termos</label><input id="excluir" type="text" maxlength="300" placeholder="Ex.: biologia, entomologia"></div>
+            <div class="c4"><label for="campo">Buscar em</label><select id="campo"></select></div>
           </div>
         </div>
-        <div class="c8"><label for="excluir">Excluir termos</label><input id="excluir" type="text" maxlength="300" placeholder="Ex.: biologia, entomologia"></div>
-        <div class="c4"><label for="campo">Buscar em</label><select id="campo"></select></div>
-      </div>
-    </fieldset>
-    <fieldset class="bloco-filtros">
-      <legend>Autoria e identificadores</legend>
-      <div class="grade-filtros">
-        <div class="c4"><label for="aut">Autor</label><input id="aut" type="text" maxlength="200" placeholder="Ex.: Carlo Ginzburg"></div>
-        <div class="c4"><label for="orcid">ORCID do autor</label><input id="orcid" type="text" inputmode="text" maxlength="19" autocomplete="off" placeholder="0000-0000-0000-000X"></div>
-        <div class="c4"><label for="inst">Instituição / ROR</label><input id="inst" type="text" maxlength="200" placeholder="Nome da instituição ou https://ror.org/…"></div>
-        <div class="c7"><label for="doi">DOI</label><input id="doi" type="text" maxlength="300" autocomplete="off" placeholder="10.1590/… ou link https://doi.org/…"></div>
-        <div class="c5"><label for="fomento">Agência de fomento</label><input id="fomento" type="text" maxlength="200" placeholder="Ex.: CAPES, CNPq, FAPESP"></div>
-      </div>
-    </fieldset>
-    <fieldset class="bloco-filtros">
-      <legend>Publicação, escopo e qualidade</legend>
-      <div class="grade-filtros">
-        <div class="c6"><label for="pub">Publicação</label><input id="pub" type="text" maxlength="200" placeholder="Periódico ou editora"></div>
-        <div class="c2"><label for="issn">ISSN</label><input id="issn" type="text" inputmode="numeric" maxlength="9" placeholder="0000-0000"></div>
-        <div class="c4"><label for="isbn">ISBN</label><input id="isbn" type="text" inputmode="numeric" maxlength="17" placeholder="10 ou 13 dígitos"></div>
-        <div class="c2"><label for="de">Ano (de)</label><input id="de" type="number" inputmode="numeric" min="1000" max="2100" placeholder="2010"></div>
-        <div class="c2"><label for="ate">Ano (até)</label><input id="ate" type="number" inputmode="numeric" min="1000" max="2100" placeholder="2025"></div>
-        <div class="c4"><label for="tipo">Tipo</label><select id="tipo"></select></div>
-        <div class="c4"><label for="idioma">Idioma</label><select id="idioma"></select></div>
-        <div class="c3"><label for="area">Área</label><select id="area"></select></div>
-        <div class="c3"><label for="mincit">Mínimo de citações</label><input id="mincit" type="number" inputmode="numeric" min="0" placeholder="Ex.: 10"></div>
-        <div class="c3"><label for="ord">Ordenar por</label><select id="ord"></select></div>
-        <div class="c3"><label for="n">Máximo de resultados</label><select id="n"></select></div>
-      </div>
-      <div class="marcadores">
-        <label class="marcador"><input id="oa" type="checkbox"> Somente acesso aberto</label>
-        <label class="marcador campo-licenca" id="campo-licenca" hidden>Licença <select id="lic" aria-label="Licença aberta"></select></label>
-        <label class="marcador"><input id="br" type="checkbox"> Com autor em instituição brasileira</label>
-        <label class="marcador"><input id="retr" type="checkbox" checked> Excluir obras retratadas</label>
-        <label class="marcador"><input id="rev" type="checkbox"> Somente revisadas por pares</label>
-      </div>
-    </fieldset>
-    <fieldset class="fontes">
-      <legend>Fontes dos resultados <span class="dica-fonte">(marque uma ou mais)</span></legend>
-      <div id="fontes" class="marcadores"></div>
-    </fieldset>
-    <p id="nota-fonte" class="aviso" hidden></p>
-  </div>
+      </section>
 
-  <details class="filtros">
-    <summary>Chave de API do OpenAlex (opcional)</summary>
-    <label for="chave">Chave de API do OpenAlex</label>
-    <input id="chave" type="password" autocomplete="off" placeholder="Cole aqui a sua chave gratuita">
-    <p class="aviso">Sem chave, cada rede de internet divide um limite diário gratuito do OpenAlex. Com uma <a href="https://openalex.org/settings/api" rel="noopener noreferrer">chave gratuita</a>, o limite é maior e só seu. A chave fica salva apenas neste navegador e nunca passa por este site.</p>
-  </details>
+      <section class="acordeao">
+        <h3><button type="button" class="acordeao-botao" id="ac-autoria-b" aria-expanded="false" aria-controls="ac-autoria">Autoria e instituição</button></h3>
+        <div class="acordeao-painel" id="ac-autoria" role="region" aria-labelledby="ac-autoria-b" hidden>
+          <div class="grade-filtros">
+            <div class="c4"><label for="aut">Autor</label><input id="aut" type="text" maxlength="200" placeholder="Ex.: Carlo Ginzburg"></div>
+            <div class="c4"><div class="rotulo-linha"><label for="orcid">ORCID do autor</label>{% set dicaId = "dica-orcid" %}{% set dicaRot = "O que é ORCID?" %}{% set dicaTxt = "Código de 16 dígitos que identifica um pesquisador de forma única, mesmo que ele mude de nome ou de instituição." %}{% include "ajuda.njk" %}</div><input id="orcid" type="text" inputmode="text" maxlength="19" autocomplete="off" placeholder="0000-0000-0000-000X"></div>
+            <div class="c4"><div class="rotulo-linha"><label for="inst">Instituição / ROR</label>{% set dicaId = "dica-ror" %}{% set dicaRot = "O que é ROR?" %}{% set dicaTxt = "Identificador aberto de instituições de pesquisa (ex.: https://ror.org/036rp1748), que evita confundir nomes parecidos." %}{% include "ajuda.njk" %}</div><input id="inst" type="text" maxlength="200" placeholder="Nome da instituição ou https://ror.org/…"></div>
+            <div class="c7"><label for="doi">DOI</label><input id="doi" type="text" maxlength="300" autocomplete="off" placeholder="10.1590/… ou link https://doi.org/…"></div>
+            <div class="c5"><label for="fomento">Agência de fomento</label><input id="fomento" type="text" maxlength="200" placeholder="Ex.: CAPES, CNPq, FAPESP"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="acordeao">
+        <h3><button type="button" class="acordeao-botao" id="ac-metricas-b" aria-expanded="false" aria-controls="ac-metricas">Métricas e publicação</button></h3>
+        <div class="acordeao-painel" id="ac-metricas" role="region" aria-labelledby="ac-metricas-b" hidden>
+          <div class="grade-filtros">
+            <div class="c3"><label for="mincit">Mínimo de citações</label><input id="mincit" type="number" inputmode="numeric" min="0" placeholder="Ex.: 10"></div>
+            <div class="c6"><label for="pub">Publicação (periódico ou editora)</label><input id="pub" type="text" maxlength="200" placeholder="Periódico ou editora"></div>
+            <div class="c3"><label for="tipo">Tipo de documento</label><select id="tipo"></select></div>
+            <div class="c2"><label for="issn">ISSN</label><input id="issn" type="text" inputmode="numeric" maxlength="9" placeholder="0000-0000"></div>
+            <div class="c4"><label for="isbn">ISBN</label><input id="isbn" type="text" inputmode="numeric" maxlength="17" placeholder="10 ou 13 dígitos"></div>
+            <div class="c3"><label for="ord">Ordenar por</label><select id="ord"></select></div>
+            <div class="c3"><label for="n">Máximo de resultados</label><select id="n"></select></div>
+          </div>
+          <div class="marcadores">
+            <label class="marcador"><input id="br" type="checkbox"> Com autor em instituição brasileira</label>
+            <label class="marcador"><input id="retr" type="checkbox" checked> Excluir obras retratadas</label>
+            <label class="marcador"><input id="rev" type="checkbox"> Somente revisadas por pares</label>
+          </div>
+          <p class="nota-ajuda">Com 50 resultados ou mais, o painel de métricas calcula h-index e g-index das obras encontradas. {% set dicaId = "dica-gindex" %}{% set dicaRot = "O que é g-index?" %}{% set dicaTxt = "Medida de impacto que dá mais peso às obras mais citadas: é o maior número g tal que as g obras mais citadas somam, juntas, ao menos g² citações." %}{% include "ajuda.njk" %}</p>
+        </div>
+      </section>
+
+      <section class="acordeao">
+        <h3><button type="button" class="acordeao-botao" id="ac-api-b" aria-expanded="false" aria-controls="ac-api">Configurações de API</button></h3>
+        <div class="acordeao-painel" id="ac-api" role="region" aria-labelledby="ac-api-b" hidden>
+          <div class="rotulo-linha"><label for="chave">Chave de API do OpenAlex (opcional)</label>{% set dicaId = "dica-chave" %}{% set dicaRot = "O que é a chave de API do OpenAlex?" %}{% set dicaTxt = "Código gratuito que identifica você no OpenAlex e libera um limite diário de consultas maior e só seu." %}{% include "ajuda.njk" %}</div>
+          <input id="chave" type="password" autocomplete="off" placeholder="Cole aqui a sua chave gratuita">
+          <p class="aviso">Sem chave, cada rede de internet divide um limite diário gratuito do OpenAlex. Com uma <a href="https://openalex.org/settings/api" rel="noopener noreferrer">chave gratuita</a>, o limite é maior e só seu. A chave fica salva apenas neste navegador e nunca passa por este site.</p>
+        </div>
+      </section>
+    </div>
+  </div>
 </form>
+
+<section id="lote-doi" class="cartao lote-doi">
+  <h2 class="titulo-filtros"><button type="button" class="acordeao-botao" id="lote-doi-b" aria-expanded="false" aria-controls="lote-doi-painel">Buscar por lista de DOIs</button></h2>
+  <div id="lote-doi-painel" role="region" aria-labelledby="lote-doi-b" hidden>
+    <p class="nota-ajuda">Cole um DOI por linha (puro ou em link). Os dados vêm do OpenAlex e do Crossref, direto do seu navegador, e você exporta tudo de uma vez.</p>
+    <label for="doi-lista" class="so-leitor-de-tela">Lista de DOIs, um por linha</label>
+    <textarea id="doi-lista" rows="6" placeholder="10.1590/s0102-69092004000100002&#10;https://doi.org/10.1038/nature14539"></textarea>
+    <div class="acoes">
+      <button type="button" id="doi-consultar" class="botao botao-pequeno">Consultar DOIs</button>
+      <button type="button" id="doi-limpar" class="botao botao-secundario botao-pequeno">Limpar</button>
+    </div>
+    <p id="doi-status" class="mensagem" role="status" aria-live="polite" hidden></p>
+    <div id="doi-exportar" class="lote-botoes" hidden>
+      <button type="button" class="botao botao-secundario botao-pequeno" data-doi-exp="bib">Baixar .bib</button>
+      <button type="button" class="botao botao-secundario botao-pequeno" data-doi-exp="ris">Baixar .ris</button>
+      <button type="button" class="botao botao-secundario botao-pequeno" data-doi-exp="abnt">Baixar ABNT (.txt)</button>
+      <button type="button" class="botao botao-secundario botao-pequeno" data-doi-exp="copiar">Copiar ABNT</button>
+      <button type="button" class="botao botao-secundario botao-pequeno" data-doi-exp="lista">Adicionar à lista</button>
+    </div>
+    <ol id="doi-resultados" class="lista-doi"></ol>
+  </div>
+</section>
 <noscript><p class="mensagem alerta">O buscador precisa de JavaScript. Ative-o no navegador para pesquisar.</p></noscript>
 
 <div id="status" class="mensagem" role="status" aria-live="polite" hidden></div>
@@ -105,6 +172,7 @@ scripts:
     <button type="button" class="botao botao-secundario botao-pequeno" data-lote="limpar" disabled>Limpar seleção</button>
   </div>
 </div>
+<h2 id="titulo-resultados" class="so-leitor-de-tela">Resultados da busca</h2>
 <ol id="resultados" class="lista-resultados"></ol>
 <nav id="paginacao" class="paginacao" aria-label="Páginas de resultados"></nav>
 
@@ -116,7 +184,7 @@ scripts:
 
 <div class="texto">
   <h2>Como funciona</h2>
-  <p>Os resultados vêm do <strong>OpenAlex</strong>, um catálogo aberto e gratuito de publicações científicas, do <strong>Crossref</strong>, o registro de DOIs de editoras e revistas, e do <strong>Semantic Scholar</strong>, o catálogo do Allen Institute for AI. Também é possível pesquisar na <strong>BDTD</strong> (teses e dissertações brasileiras), no <strong>DOAJ</strong> (periódicos de acesso aberto), no <strong>HAL</strong> (arquivo aberto francês), no <strong>OpenAIRE</strong> (repositórios europeus), no <strong>Europe PMC</strong> (ciências da vida e saúde, inclui o PubMed), no <strong>DataCite</strong> e no <strong>Zenodo</strong> (repositórios com DOI). Marque várias fontes para juntar os resultados sem repetir a mesma obra. A consulta é feita pelo seu próprio navegador, direto nessas bases, e o Kit Pesquisador não guarda o que você pesquisa. Cada resultado mostra autoria, periódico ou editora, ano, tipo, número de citações, resumo (quando existe) e um link para a versão em acesso aberto, quando há.</p>
+  <p>Os resultados vêm do <strong>OpenAlex</strong>, um catálogo aberto e gratuito de publicações científicas, do <strong>Crossref</strong>, o registro de DOIs de editoras e revistas, e do <strong>Semantic Scholar</strong>, o catálogo do Allen Institute for AI. Também é possível pesquisar na <strong>BDTD</strong> (teses e dissertações brasileiras), na <strong>Oasisbr</strong> (revistas e repositórios do Brasil), no <strong>DOAJ</strong> (periódicos de acesso aberto), no <strong>HAL</strong> (arquivo aberto francês), no <strong>OpenAIRE</strong> (repositórios europeus), no <strong>Europe PMC</strong> (ciências da vida e saúde, inclui o PubMed), no <strong>DataCite</strong> e no <strong>Zenodo</strong> (repositórios com DOI), na <strong>Open Library</strong> (livros) e no <strong>Internet Archive</strong> (acervo digitalizado). São 13 bases abertas no total; a descrição de cada uma está em <a href="/fontes-de-pesquisa/">Fontes de pesquisa</a>. Marque várias fontes para juntar os resultados sem repetir a mesma obra. A consulta é feita pelo seu próprio navegador, direto nessas bases, e o Kit Pesquisador não guarda o que você pesquisa. Cada resultado mostra autoria, periódico ou editora, ano, tipo, número de citações, resumo (quando existe) e um link para a versão em acesso aberto, quando há.</p>
 
   <h2>Por que o Google Acadêmico não aparece nos resultados</h2>
   <p>O Google Acadêmico não oferece uma forma pública e autorizada de consulta por outros sites. Em vez de copiar seus resultados, o buscador monta o link da mesma pesquisa para você abrir lá. Isso vale para o JSTOR, o SciELO e as demais bases listadas acima.</p>
@@ -127,7 +195,7 @@ scripts:
     <li>Comece pela opção "Título e resumo", que é mais precisa. Se vierem poucos resultados, tente "Texto completo".</li>
     <li>Para literatura em português, filtre o idioma e experimente "Com autor em instituição brasileira".</li>
     <li>Em "Mais citados", resultados antigos tendem a aparecer primeiro, pois tiveram mais tempo para serem citados.</li>
-    <li>Em "Filtros avançados" há campos para <strong>autor</strong>, <strong>palavras do título</strong>, <strong>publicação</strong> (periódico ou editora), <strong>ISSN</strong> e <strong>palavras-chave</strong>; eles podem ser usados com ou sem o termo geral. Cada base aplica os que oferece e a página avisa quais foram ignorados.</li>
+    <li>Nos grupos recolhíveis de filtros (Termos, Autoria e Instituição, Métricas e Publicação) há campos para <strong>autor</strong>, <strong>palavras do título</strong>, <strong>publicação</strong> (periódico ou editora), <strong>ISSN</strong> e <strong>palavras-chave</strong>; eles podem ser usados com ou sem o termo geral. Cada base aplica os que oferece e a página avisa quais foram ignorados.</li>
     <li>Com "Máximo de resultados" em 50, 100 ou 200, a busca carrega várias páginas de uma vez (sem paginação) e o painel <strong>Métricas de citação</strong> mostra obras, citações, citações por ano, h-index, g-index e outras medidas dessas obras. Marque obras para calcular só as delas.</li>
     <li>Cole um <strong>DOI</strong> (puro ou em link) para localizar a obra direto no OpenAlex, no Crossref e no DataCite. <strong>ORCID</strong>, <strong>instituição (nome ou ROR)</strong>, <strong>agência de fomento</strong> e <strong>ISBN</strong> refinam a busca por autoria e edição; cada base aplica os filtros que oferece e a barra de status avisa os ignorados.</li>
     <li><strong>Excluir termos</strong> descarta obras com essas palavras no título ou no resumo. <strong>Mínimo de citações</strong> pula as bases sem dados de citação (BDTD, DOAJ, HAL e Zenodo). "Excluir obras retratadas" vem marcado: a verificação vale para OpenAlex, Crossref e Europe PMC.</li>
@@ -159,13 +227,26 @@ scripts:
     <p>Cada base conta citações a partir de fontes diferentes. É normal que os números não coincidam.</p>
   </details>
   <details>
+    <summary>Onde ficam o histórico de buscas e as referências salvas?</summary>
+    <p>Só no seu navegador (<code>localStorage</code>): as 10 últimas buscas, as obras selecionadas e a lista de referências. Nada disso é enviado ao Kit Pesquisador, e você pode apagar tudo com "Limpar histórico" ou limpando os dados do site no navegador.</p>
+  </details>
+  <details>
+    <summary>Quantas bases o buscador consulta?</summary>
+    <p>Treze bases abertas: OpenAlex, Crossref, Semantic Scholar, BDTD, Oasisbr, DOAJ, HAL, OpenAIRE, Europe PMC, DataCite, Zenodo, Open Library e Internet Archive. Marque uma ou mais em "Bases de dados" ou use um dos perfis rápidos.</p>
+  </details>
+  <details>
     <summary>Meu termo de busca é enviado a alguém?</summary>
-    <p>O termo vai do seu navegador direto para as bases marcadas (OpenAlex, Crossref, Semantic Scholar, BDTD, DOAJ, HAL, OpenAIRE, Europe PMC, DataCite ou Zenodo), e essas bases veem o seu endereço de IP. O Kit Pesquisador não recebe nem guarda a pesquisa. A chave opcional do OpenAlex fica só no seu navegador.</p>
+    <p>O termo vai do seu navegador direto para as bases marcadas (OpenAlex, Crossref, Semantic Scholar, BDTD, Oasisbr, DOAJ, HAL, OpenAIRE, Europe PMC, DataCite, Zenodo, Open Library ou Internet Archive), e essas bases veem o seu endereço de IP. O Kit Pesquisador não recebe nem guarda a pesquisa. A chave opcional do OpenAlex fica só no seu navegador.</p>
   </details>
 </div>
 
 <h2>Outras ferramentas</h2>
 <div class="grade-cartoes">
+  <article class="cartao">
+    <h3>Studio PDF</h3>
+    <p>Junte, divida, edite, assine, comprima e faça OCR de PDFs, tudo no seu navegador.</p>
+    <a class="cartao-link" href="/ferramentas-pdf/">Abrir o Studio PDF →</a>
+  </article>
   <article class="cartao">
     <h3>Contador de palavras e caracteres</h3>
     <p>Confira se o seu resumo ou texto respeita o limite mínimo e máximo.</p>
