@@ -1088,7 +1088,18 @@ if (typeof document !== "undefined") {
     const seloFiltros = $("filtros-contagem");
     const blocoOutras = $("bloco-outras");
     const lote = $("lote");
-    const selecionados = new Map(); // obras marcadas, mantidas entre páginas e buscas
+    const selecionados = new Map(); // obras marcadas, mantidas entre páginas e buscas (e salvas no navegador)
+    const CHAVE_SEL = "kp_busca_selecionadas";
+    try {
+      const salvo = JSON.parse(localStorage.getItem(CHAVE_SEL) || "[]");
+      if (Array.isArray(salvo)) for (const par of salvo.slice(0, 300)) if (Array.isArray(par) && par[0] && par[1] && par[1].titulo) selecionados.set(par[0], par[1]);
+    } catch (e) { /* sem armazenamento ou dado inválido */ }
+    function salvarSelecionados() {
+      try {
+        if (selecionados.size) localStorage.setItem(CHAVE_SEL, JSON.stringify(Array.from(selecionados.entries()).slice(-300)));
+        else localStorage.removeItem(CHAVE_SEL);
+      } catch (e) { /* cota cheia: segue sem salvar */ }
+    }
     let paginaAtual = [];
 
     function preencher(select, itens) {
@@ -1296,6 +1307,18 @@ if (typeof document !== "undefined") {
       return b;
     }
 
+    // Botão "Abrir no Studio PDF": leva o PDF aberto para as ferramentas de PDF do site (editar, comprimir, OCR…).
+    const botoesStudio = new Map();
+    function botaoStudio(r) {
+      const a = el("a", "botao botao-secundario botao-pequeno botao-studio", "Abrir no Studio PDF");
+      a.title = "Abrir este PDF nas ferramentas do Studio PDF";
+      a.href = r.pdf ? "/ferramentas-pdf/?pdf_url=" + encodeURIComponent(r.pdf) : "/ferramentas-pdf/";
+      a.hidden = !r.pdf;
+      botoesStudio.set(r, a);
+      a.addEventListener("click", () => { if (window.kpEvento) window.kpEvento("busca-abrir-studio"); });
+      return a;
+    }
+
     // Para obras com DOI e sem PDF conhecido, o Unpaywall indica a cópia legal de acesso aberto.
     const cachePdf = new Map();
     async function enriquecerPdf(rs) {
@@ -1327,6 +1350,8 @@ if (typeof document !== "undefined") {
             if (b) b.hidden = false;
             const v = botoesVer.get(r);
             if (v) v.hidden = false;
+            const st = botoesStudio.get(r);
+            if (st) { st.hidden = false; st.href = "/ferramentas-pdf/?pdf_url=" + encodeURIComponent(url); }
           }
         }
       };
@@ -1437,6 +1462,7 @@ if (typeof document !== "undefined") {
       acoes.appendChild(botaoLista(r));
       acoes.appendChild(botaoPdf(r));
       acoes.appendChild(botaoVer(r));
+      acoes.appendChild(botaoStudio(r));
       // Página da obra em cada base onde ela apareceu (o link do título já leva ao artigo).
       for (const l of r.links || (r.urlS2 ? [{ fonte: "semantic", url: r.urlS2 }] : [])) {
         const a = el("a", "botao botao-secundario botao-pequeno", `Ver no ${NOMES_FONTE[l.fonte]}`);
@@ -1489,6 +1515,7 @@ if (typeof document !== "undefined") {
     });
 
     function atualizarLote() {
+      salvarSelecionados();
       atualizarMetricas();
       const n = selecionados.size;
       $("lote-contagem").textContent = n === 0 ? "Nenhum selecionado" : n === 1 ? "1 selecionado" : `${nf.format(n)} selecionados`;
