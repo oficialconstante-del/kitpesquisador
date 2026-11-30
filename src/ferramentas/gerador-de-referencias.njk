@@ -21,7 +21,7 @@ scripts:
       <input id="f-doi-busca" type="text" placeholder="10.1590/…" inputmode="url">
     </div>
     <div>
-      <button type="button" id="buscar-doi" class="botao botao-secundario">Preencher pelo DOI</button>
+      <button type="button" id="buscar-doi" data-goatcounter-click="ref-doi" class="botao botao-secundario">Preencher pelo DOI</button>
     </div>
   </div>
   <p class="aviso">Só o DOI é enviado ao Crossref (base pública de DOIs). Confira sempre os dados: os registros vêm de editoras e podem ter erros ou lacunas.</p>
@@ -155,7 +155,7 @@ scripts:
   <p id="pendencias" class="aviso" role="status"></p>
 
   <div class="linha-controles">
-    <button type="button" id="adicionar" class="botao" disabled>Adicionar à minha lista</button>
+    <button type="button" id="adicionar" data-goatcounter-click="ref-adicionar" class="botao" disabled>Adicionar à minha lista</button>
     <button type="button" id="limpar-form" class="botao botao-secundario">Limpar formulário</button>
   </div>
 </form>
@@ -188,7 +188,7 @@ scripts:
           <option value="chicago">Chicago 17ª edição</option>
         </select>
       </div>
-      <button type="button" id="copiar-lista" class="botao">Copiar lista</button>
+      <button type="button" id="copiar-lista" data-goatcounter-click="ref-copiar-lista" class="botao">Copiar lista</button>
       <button type="button" id="limpar-lista" class="botao botao-secundario">Apagar lista</button>
     </div>
   </div>
@@ -199,10 +199,10 @@ scripts:
   <h2>4. Baixar para o seu gerenciador de referências</h2>
   <p id="export-info" class="texto"></p>
   <div class="linha-controles">
-    <button type="button" class="botao botao-secundario" data-exportar="bibtex" disabled>BibTeX (.bib)</button>
-    <button type="button" class="botao botao-secundario" data-exportar="endnote" disabled>EndNote (.enw)</button>
-    <button type="button" class="botao botao-secundario" data-exportar="refman" disabled>Reference Manager (.ris)</button>
-    <button type="button" class="botao botao-secundario" data-exportar="refworks" disabled>RefWorks (.txt)</button>
+    <button type="button" class="botao botao-secundario" data-exportar="bibtex" data-goatcounter-click="ref-exportar-bibtex" disabled>BibTeX (.bib)</button>
+    <button type="button" class="botao botao-secundario" data-exportar="endnote" data-goatcounter-click="ref-exportar-endnote" disabled>EndNote (.enw)</button>
+    <button type="button" class="botao botao-secundario" data-exportar="refman" data-goatcounter-click="ref-exportar-refman" disabled>Reference Manager (.ris)</button>
+    <button type="button" class="botao botao-secundario" data-exportar="refworks" data-goatcounter-click="ref-exportar-refworks" disabled>RefWorks (.txt)</button>
   </div>
 </section>
 
