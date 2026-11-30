@@ -221,7 +221,8 @@ teste("links para outras bases", () => {
   assert.equal(por["PhilPapers"], "https://philpapers.org/s/filosofia%20da%20ci%C3%AAncia");
   assert.ok(por["SciELO"].includes("q=filosofia%20da%20ci%C3%AAncia"));
   assert.equal(por["BDTD"], undefined); // agora é fonte consultada direto
-  assert.equal(bases.length, 7);
+  assert.equal(bases.length, 22);
+  assert.ok(por["Academia.edu"].includes("academia.edu/search?q=filosofia"));
   for (const b of bases) assert.ok(b.url.startsWith("https://"));
 });
 
