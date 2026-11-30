@@ -49,20 +49,20 @@ teste("entrada maliciosa na URL é neutralizada", () => {
 // ---------- URL do OpenAlex ----------
 teste("OpenAlex: busca simples em título e resumo", () => {
   const u = B.urlOpenAlex(base({}), OA, "", "2026-11-26");
-  assert.ok(u.startsWith(`${OA}/works?filter=title_and_abstract.search:historiografia&per_page=25&page=1&select=id,doi,`));
+  assert.ok(u.startsWith(`${OA}/works?filter=is_retracted:false,title_and_abstract.search:historiografia&per_page=25&page=1&select=id,doi,`));
   assert.ok(!u.includes("api_key"));
   assert.ok(!u.includes("sort="));
 });
 teste("OpenAlex: texto completo usa search=", () => {
   const u = B.urlOpenAlex(base({ campo: "tudo" }), OA, "", "2026-11-26");
-  assert.ok(u.startsWith(`${OA}/works?search=historiografia&per_page=25`));
-  assert.ok(!u.includes("filter="));
+  assert.ok(u.startsWith(`${OA}/works?search=historiografia&filter=is_retracted:false&per_page=25`));
+  assert.ok(!u.includes("title_and_abstract"));
 });
 teste("OpenAlex: todos os filtros, com vírgulas literais", () => {
   const p = base({ de: "2015", ate: "2024", tipo: "artigo", idioma: "pt", oa: true, br: true, area: "sub:1202", ord: "citacoes", pag: 2 });
   const u = B.urlOpenAlex(p, OA, "", "2026-11-26");
   const filtro = u.match(/filter=([^&]*)/)[1];
-  assert.equal(filtro, "publication_year:2015-2024,type:article,language:pt,is_oa:true,authorships.institutions.country_code:BR,primary_topic.subfield.id:1202,title_and_abstract.search:historiografia");
+  assert.equal(filtro, "publication_year:2015-2024,type:article,language:pt,is_oa:true,authorships.institutions.country_code:BR,is_retracted:false,primary_topic.subfield.id:1202,title_and_abstract.search:historiografia");
   assert.ok(u.includes("sort=cited_by_count:desc"));
   assert.ok(u.includes("page=2"));
 });
@@ -83,7 +83,7 @@ teste("OpenAlex: 'mais recentes' ignora datas futuras", () => {
 teste("OpenAlex: vírgula, barra e dois-pontos no termo não quebram o filtro", () => {
   const u = B.urlOpenAlex(base({ q: 'Popper, Kuhn | Lakatos: "método"' }), OA, "", "");
   const filtro = u.match(/filter=([^&]*)/)[1];
-  assert.equal(filtro, `title_and_abstract.search:${encodeURIComponent('Popper Kuhn Lakatos "método"')}`);
+  assert.equal(filtro, `is_retracted:false,title_and_abstract.search:${encodeURIComponent('Popper Kuhn Lakatos "método"')}`);
   assert.ok(!filtro.includes("%2C"));
 });
 teste("OpenAlex: acentos e espaços são codificados; chave vai por último", () => {
@@ -390,6 +390,157 @@ teste("linhas e texto das métricas", () => {
   assert.equal(l["Anos de publicação"], "2020");
   assert.equal(l["h-index"], "1");
   assert.ok(B.textoMetricas(m, "Título").startsWith("Título\nObras: 1\n"));
+});
+
+// ---------- identificadores, exclusão, citações mínimas, qualidade, licença ----------
+const nova = (extra) => B.normalizarParametros({ q: "historiografia", ...extra });
+
+teste("ORCID: máscara, extração de URL e dígito verificador", () => {
+  assert.equal(B.orcidFormatar("https://orcid.org/0000-0002-1825-0097"), "0000-0002-1825-0097");
+  assert.equal(B.orcidFormatar("0000000218250097"), "0000-0002-1825-0097");
+  assert.equal(B.orcidFormatar("0000-0002-1694-233x"), "0000-0002-1694-233X");
+  assert.equal(B.orcidFormatar("123"), "");
+  assert.equal(B.mascararOrcid("0000000218250097"), "0000-0002-1825-0097");
+  assert.equal(B.mascararOrcid("00000002"), "0000-0002");
+  assert.equal(B.orcidConfere("0000-0002-1825-0097"), true);
+  assert.equal(B.orcidConfere("0000-0002-1825-0098"), false);
+  assert.equal(B.orcidConfere("0000-0002-1694-233X"), true);
+});
+
+teste("DOI: aceita puro, link doi.org, dx.doi.org e doi:", () => {
+  for (const t of ["10.1590/abc.123", "https://doi.org/10.1590/abc.123", "http://dx.doi.org/10.1590/abc.123", "doi: 10.1590/abc.123", "https://doi.org/10.1590%2Fabc.123"]) {
+    assert.equal(B.extrairDoi(t), "10.1590/abc.123", t);
+  }
+  assert.equal(B.extrairDoi("10.1590/abc.123."), "10.1590/abc.123");
+  assert.equal(B.extrairDoi("sem doi"), "");
+});
+
+teste("ISBN: 10 e 13 dígitos, com ou sem hífens, com dígito verificador", () => {
+  assert.equal(B.normalizarIsbn("978-0-19-953556-9"), "9780199535569");
+  assert.equal(B.normalizarIsbn("0-19-853453-1"), "0198534531");
+  assert.equal(B.normalizarIsbn("080442957X"), "080442957X");
+  assert.equal(B.normalizarIsbn("978-0-19-953556-8"), "");
+  assert.equal(B.normalizarIsbn("123"), "");
+});
+
+teste("parâmetros novos: normalização, URL limpa e ida e volta", () => {
+  const p = nova({ orcid: "https://orcid.org/0000-0002-1825-0097", doi: "https://doi.org/10.1234/x", inst: " https://ror.org/036rp1748 ", excluir: "biologia; Biologia, insetos ,", kwop: "or", mincit: "10", fomento: "CAPES", isbn: "978-0-19-953556-9", retr: "0", rev: "1", oa: "1", lic: "cc-by" });
+  assert.equal(p.orcid, "0000-0002-1825-0097");
+  assert.equal(p.doi, "10.1234/x");
+  assert.equal(p.excluir, "biologia, insetos");
+  assert.equal(p.kwop, "OR");
+  assert.equal(p.mincit, "10");
+  assert.equal(p.isbn, "9780199535569");
+  assert.equal(p.retr, false);
+  assert.equal(p.rev, true);
+  assert.equal(p.lic, "cc-by");
+  assert.deepEqual(B.lerDaUrl(B.paraUrl(p)), p);
+  // padrão: nada novo na URL
+  assert.equal(B.paraUrl(nova({})), "?q=historiografia");
+  assert.equal(nova({ lic: "cc-by" }).lic, ""); // licença só com acesso aberto
+  assert.equal(nova({ lic: "xyz", oa: true }).lic, "");
+  assert.equal(nova({ mincit: "-3" }).mincit, "");
+  assert.equal(nova({}).retr, true);
+  assert.ok(B.paraUrl(nova({ retr: false })).includes("excluir_retratados=0"));
+  // links antigos continuam valendo
+  assert.equal(B.lerDaUrl("?q=teste&de=2010&aberto=1").retr, true);
+});
+
+teste("temBusca e contagem de filtros com os campos novos", () => {
+  assert.equal(B.temBusca(B.normalizarParametros({ doi: "10.1234/x" })), true);
+  assert.equal(B.temBusca(B.normalizarParametros({ orcid: "0000-0002-1825-0097" })), true);
+  assert.equal(B.temBusca(B.normalizarParametros({ excluir: "x" })), false);
+  assert.equal(B.contarFiltros(nova({})), 0);
+  assert.equal(B.contarFiltros(nova({ orcid: "0000-0002-1825-0097", mincit: "5", kwop: "OR", retr: false, rev: true })), 5);
+});
+
+teste("OpenAlex: ORCID, ROR, afiliação, fomento, citações, qualidade e licença", () => {
+  const f = (x) => decodeURIComponent(B.urlOpenAlex({ ...nova({ oa: true, lic: "cc-by-nc", rev: true, mincit: "10", orcid: "0000-0002-1825-0097", inst: "https://ror.org/036rp1748", ...x }), fundIds: "F1|F2" }, OA, "", "")).match(/filter=([^&]*)/)[1];
+  const u = f({});
+  assert.ok(u.includes("authorships.author.orcid:https://orcid.org/0000-0002-1825-0097"));
+  assert.ok(u.includes("authorships.institutions.ror:https://ror.org/036rp1748"));
+  assert.ok(u.includes("funders.id:F1|F2"));
+  assert.ok(u.includes("cited_by_count:>9"));
+  assert.ok(u.includes("is_retracted:false"));
+  assert.ok(u.includes("type:!preprint"));
+  assert.ok(u.includes("best_oa_location.license:cc-by-nc"));
+  assert.ok(f({ lic: "cc0" }).includes("best_oa_location.license:cc0|public-domain"));
+  assert.ok(f({ inst: "Universidade de Blumenau" }).includes("raw_affiliation_strings.search:Universidade de Blumenau"));
+  assert.ok(!f({ retr: false }).includes("is_retracted"));
+  assert.ok(!f({ tipo: "preprint" }).includes("type:!preprint")); // o tipo escolhido já define
+});
+
+teste("OpenAlex: palavras-chave com AND/OR e termos excluídos com NOT", () => {
+  const t = (x) => decodeURIComponent(B.urlOpenAlex(nova(x), OA, "", "").match(/title_and_abstract\.search:([^&,]*)/)[1]);
+  assert.equal(t({ q: "", kw: "arte, sociedade", kwop: "OR" }), "(arte OR sociedade)");
+  assert.equal(t({ q: "", kw: "arte, sociedade" }), "(arte AND sociedade)");
+  assert.equal(t({ q: "história", kw: "arte, história social", kwop: "OR" }), '(história) AND (arte OR "história social")');
+  assert.equal(t({ q: "história", excluir: "biologia, ciência política" }), '(história) NOT (biologia OR "ciência política")');
+  assert.equal(t({ q: "", kw: "arte, sociedade", excluir: "x" }), "(arte AND sociedade) NOT (x)");
+  assert.equal(t({ q: "a", kw: "história global" }), "a história global"); // um só termo: igual ao comportamento anterior
+});
+
+teste("Crossref e Semantic Scholar: campos novos", () => {
+  const u = decodeURIComponent(B.urlCrossref(nova({ orcid: "0000-0002-1825-0097", isbn: "9780199535569", inst: "Blumenau", fomento: "CAPES" }), CR, ""));
+  assert.ok(u.includes("filter=orcid:0000-0002-1825-0097,isbn:9780199535569"));
+  assert.ok(u.includes("query.affiliation=Blumenau") && u.includes("query.funder-name=CAPES"));
+  assert.deepEqual(B.filtrosIgnoradosCrossref(nova({ inst: "https://ror.org/036rp1748", kw: "a, b", kwop: "OR", oa: true, lic: "cc-by" })), ["acesso aberto", "instituição (ROR)", "licença", "palavras-chave (OR)"]);
+  const s = decodeURIComponent(B.urlSemantic(nova({ mincit: "10" }), "https://a.org"));
+  assert.ok(s.includes("minCitationCount=10"));
+  assert.deepEqual(B.filtrosIgnoradosS2(nova({ orcid: "0000-0002-1825-0097", inst: "X", fomento: "Y", isbn: "9780199535569" })), ["ORCID", "instituição", "agência de fomento", "ISBN"]);
+});
+
+teste("plano de bases: DOI, mínimo de citações e só revisadas", () => {
+  const todas = ["openalex", "crossref", "bdtd", "doaj", "hal", "zenodo", "datacite", "europepmc"];
+  let pl = B.planejarFontes(nova({ fontes: todas, mincit: "5" }));
+  assert.deepEqual(pl.fontes, ["openalex", "crossref", "europepmc", "datacite"]);
+  assert.deepEqual(pl.puladas.map((x) => x.fonte), ["bdtd", "doaj", "hal", "zenodo"]);
+  pl = B.planejarFontes(nova({ fontes: todas, rev: true }));
+  assert.ok(!pl.fontes.includes("zenodo") && !pl.fontes.includes("datacite") && pl.fontes.includes("hal"));
+  pl = B.planejarFontes(nova({ fontes: ["bdtd", "hal"], doi: "10.1234/x" }));
+  assert.deepEqual(pl.fontes, ["openalex", "crossref", "datacite"]);
+  assert.equal(pl.modoDoi, true);
+  assert.deepEqual(B.planejarFontes(nova({ fontes: ["bdtd"], mincit: "3" })).fontes, []);
+  assert.deepEqual(B.planejarFontes(nova({ fontes: ["openalex", "hal"] })).fontes, ["openalex", "hal"]);
+});
+
+teste("filtros no navegador: termos excluídos, retratadas, pré-publicações e citações", () => {
+  assert.equal(B.contemTermo("Estudos de Entomologia histórica", "entomologia"), true);
+  assert.equal(B.contemTermo("A biologia marinha", "BIOLOGIA"), true);
+  assert.equal(B.contemTermo("antibiologia", "biologia"), false); // palavra inteira
+  assert.equal(B.contemTermo("História da ciência", "historia"), true); // sem acento
+  const rs = [
+    { titulo: "História da arte", resumo: "", citacoes: 12 },
+    { titulo: "Entomologia", resumo: "", citacoes: 30 },
+    { titulo: "Outra", resumo: "sobre biologia marinha", citacoes: 40 },
+    { titulo: "Retratada", citacoes: 50, retratado: true },
+    { titulo: "Pré", citacoes: 60, tipo: "Preprint" },
+    { titulo: "Pouco citada", citacoes: 1 },
+  ];
+  const r = B.posFiltrar({ total: 6, totalReal: 6, resultados: rs }, nova({ excluir: "biologia, entomologia", rev: true, mincit: "10" }), "crossref");
+  assert.deepEqual(r.resultados.map((x) => x.titulo), ["História da arte"]);
+  assert.deepEqual(r.removidos, { excluir: 2, mincit: 1, rev: 1, retr: 1 });
+  // bases que aplicam o mínimo sozinhas não são filtradas de novo
+  assert.equal(B.posFiltrar({ resultados: rs }, nova({ mincit: "10", retr: false }), "openalex").resultados.length, 6);
+  assert.equal(B.posFiltrar({ resultados: rs }, nova({ retr: false }), "crossref").resultados.length, 6);
+});
+
+teste("Crossref: retratação por update-to, updated-by ou título", () => {
+  assert.equal(B.crossrefRetratado({ "update-to": [{ type: "retraction" }] }), true);
+  assert.equal(B.crossrefRetratado({ "updated-by": [{ type: "retraction" }] }), true);
+  assert.equal(B.crossrefRetratado({ "updated-by": [{ type: "correction" }] }), false);
+  assert.equal(B.crossrefRetratado({ title: ["RETRACTED: algo"] }), true);
+  assert.equal(B.crossrefRetratado({ title: ["Retractions in science"] }), false);
+});
+
+teste("frases de status do plano e DOI no OpenAlex", () => {
+  const p = nova({ fontes: ["openalex", "hal", "bdtd"], mincit: "5", excluir: "x" });
+  const t = B.descreverPlano(p, B.planejarFontes(p), { excluir: 2, mincit: 0, rev: 0, retr: 1 });
+  assert.ok(t.includes("Bases puladas: BDTD e HAL (não informa citações)"));
+  assert.ok(t.includes("Removidas no navegador: 2 por conterem termos excluídos, 1 retratadas."));
+  const d = nova({ doi: "10.1234/x", fontes: ["hal"] });
+  assert.ok(B.descreverPlano(d, B.planejarFontes(d), null).startsWith("Busca por DOI: consultados só OpenAlex, Crossref e DataCite"));
+  assert.equal(B.urlOpenAlexDoi("10.1590/a b", OA, "k"), `${OA}/works/https://doi.org/10.1590/a%20b?select=${decodeURIComponent(B.urlOpenAlexDoi("10.1234/x", OA, "").split("select=")[1])}&api_key=k`);
 });
 
 console.log(`\n${ok} testes do buscador passaram.`);
