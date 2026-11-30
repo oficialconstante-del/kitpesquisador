@@ -1075,11 +1075,11 @@ if (typeof document !== "undefined") {
       if (extra) {
         const urlE = extra.url(q, baseExtra(fonte));
         if (!urlE) return { total: 0, totalReal: 0, resultados: [] };
-        // Se a base demorar demais (o Europe PMC, com filtro de idioma, chega a 15 s), desiste em 30 s.
+        // Se a base demorar demais (o Europe PMC, com filtro de idioma, chega a 15 s), desiste em 20 s.
         const limite = new AbortController();
         const cancelar = () => limite.abort();
         ctl.signal.addEventListener("abort", cancelar);
-        const timer = setTimeout(cancelar, 30000);
+        const timer = setTimeout(cancelar, 20000);
         let dados;
         try {
           const re = await fetch(urlE, { signal: limite.signal });
