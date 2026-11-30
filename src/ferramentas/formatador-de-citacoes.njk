@@ -1,0 +1,139 @@
+---
+layout: base.njk
+titulo: "Formatador de citações no texto (ABNT NBR 10520:2023)"
+descricao: "Gere a chamada de citação direta curta, direta longa, indireta e apud no padrão ABNT NBR 10520:2023 (autor-data), entre parênteses ou integrada ao texto. Copie com um clique. Grátis e sem cadastro."
+scripts:
+  - referencias.js
+  - citacoes.js
+---
+<nav class="trilha" aria-label="Você está em"><a href="/">Início</a> › <a href="/ferramentas/">Ferramentas</a> › Formatador de citações</nav>
+
+<h1>Formatador de citações</h1>
+<p class="texto">Informe a obra e o trecho e veja a citação pronta no padrão da <strong>ABNT NBR 10520:2023</strong> (sistema autor-data): citação direta curta, direta longa, indireta e citação de citação (<em>apud</em>), entre parênteses ou integrada ao texto. <strong>Nada do que você digita sai do seu navegador.</strong></p>
+
+<form id="c-form" class="ferramenta cartao" aria-label="Dados da citação" autocomplete="off" onsubmit="return false">
+  <h2>1. Dados da citação</h2>
+
+  <div class="grade-form">
+    <div>
+      <label for="c-tipo">Tipo de citação</label>
+      <select id="c-tipo">
+        <option value="direta">Direta (transcrição literal)</option>
+        <option value="indireta">Indireta (paráfrase)</option>
+      </select>
+    </div>
+    <div>
+      <label for="c-posicao">Onde fica a autoria</label>
+      <select id="c-posicao">
+        <option value="parenteses">Entre parênteses, no fim: (Silva, 2020, p. 10)</option>
+        <option value="integrada">Integrada à frase: Silva (2020, p. 10)</option>
+      </select>
+    </div>
+
+    <div id="c-bloco-tamanho">
+      <label for="c-tamanho">Tamanho da citação direta</label>
+      <select id="c-tamanho">
+        <option value="auto">Automático (longa se passar de três linhas)</option>
+        <option value="curta">Curta (até três linhas)</option>
+        <option value="longa">Longa (mais de três linhas)</option>
+      </select>
+    </div>
+    <div id="c-bloco-verbo" hidden>
+      <label for="c-verbo">Verbo de introdução</label>
+      <select id="c-verbo">
+        <option value="afirma">afirma</option>
+        <option value="argumenta">argumenta</option>
+        <option value="destaca">destaca</option>
+        <option value="observa">observa</option>
+        <option value="explica">explica</option>
+        <option value="sustenta">sustenta</option>
+        <option value="defende">defende</option>
+        <option value="">(sem verbo)</option>
+      </select>
+    </div>
+
+    <div class="f-largo">
+      <label for="c-texto" id="c-rotulo-texto">Trecho copiado do texto original</label>
+      <textarea id="c-texto" rows="5" placeholder="Cole aqui o trecho (ou escreva a ideia do autor com as suas palavras)."></textarea>
+    </div>
+
+    <div class="f-largo">
+      <label for="c-autores">Autor(es) — um por linha, ou separados por ponto e vírgula</label>
+      <textarea id="c-autores" class="curta" rows="2" placeholder="Silva, Maria da&#10;João Souza"></textarea>
+      <label class="rotulo-check"><input type="checkbox" id="c-inst"> O autor é uma instituição (ex.: IBGE, Ministério da Saúde)</label>
+    </div>
+
+    <div>
+      <label for="c-ano">Ano</label>
+      <input id="c-ano" type="text" maxlength="6" inputmode="numeric" placeholder="2020 (ou 2020a, 2020b)">
+    </div>
+    <div>
+      <label for="c-pagina">Página ou localizador</label>
+      <input id="c-pagina" type="text" placeholder="10 ou 10-12 (ou cap. 2)">
+    </div>
+
+    <div class="f-largo">
+      <label for="c-titulo">Título da obra <span class="obrigatorio">(só se a obra não tiver autor)</span></label>
+      <input id="c-titulo" type="text" placeholder="Usado no lugar do autor: a chamada usa a primeira palavra do título e [...]">
+    </div>
+
+    <div class="f-largo">
+      <label class="rotulo-check"><input type="checkbox" id="c-apud"> É citação de citação (<em>apud</em>): li o trecho em outra obra</label>
+    </div>
+
+    <div id="c-bloco-apud" class="f-largo grade-form apud" hidden>
+      <div class="f-largo"><p class="fi-dica">Acima, preencha a obra <strong>original</strong> (a citada). Aqui, a obra que você <strong>consultou</strong>, que é a que entra na lista de referências.</p></div>
+      <div class="f-largo">
+        <label for="c-apud-autores">Autor(es) da obra consultada</label>
+        <textarea id="c-apud-autores" class="curta" rows="2" placeholder="Abreu, Pedro"></textarea>
+        <label class="rotulo-check"><input type="checkbox" id="c-apud-inst"> O autor é uma instituição</label>
+      </div>
+      <div>
+        <label for="c-apud-ano">Ano da obra consultada</label>
+        <input id="c-apud-ano" type="text" maxlength="6" inputmode="numeric" placeholder="1999">
+      </div>
+      <div>
+        <label for="c-apud-titulo">Título <span class="obrigatorio">(se não tiver autor)</span></label>
+        <input id="c-apud-titulo" type="text">
+      </div>
+    </div>
+  </div>
+
+  <div class="linha-controles">
+    <button type="button" id="c-limpar" class="botao botao-secundario">Limpar formulário</button>
+  </div>
+</form>
+
+<section class="ferramenta" aria-label="Citação gerada">
+  <h2>2. Citação pronta</h2>
+  <div id="c-saida" class="citacao-saida" aria-live="polite">Preencha o autor e o ano para ver a chamada de citação aqui.</div>
+  <p id="c-tipo-saida" class="fi-dica"></p>
+  <ul id="c-avisos" class="aviso lista-avisos" hidden></ul>
+
+  <div class="linha-controles">
+    <button type="button" id="c-copiar" data-goatcounter-click="cit-copiar" class="botao" disabled>Copiar citação</button>
+    <button type="button" id="c-copiar-chamada" data-goatcounter-click="cit-copiar-chamada" class="botao botao-secundario" disabled>Copiar só a chamada</button>
+    <span class="ref-status" id="c-status" role="status" aria-live="polite"></span>
+  </div>
+  <p class="fi-dica">Chamada atual: <code id="c-chamada">—</code></p>
+</section>
+
+<div class="texto">
+  <h2>Como a NBR 10520:2023 trata cada tipo</h2>
+  <ul>
+    <li><strong>Direta curta</strong> (até três linhas): fica no corpo do texto, entre aspas duplas. Aspas dentro do trecho viram aspas simples.</li>
+    <li><strong>Direta longa</strong> (mais de três linhas): bloco com recuo de 4 cm da margem esquerda, fonte menor que a do texto, espaçamento simples e sem aspas.</li>
+    <li><strong>Indireta</strong>: ideia do autor com as suas palavras, sem aspas. A página é opcional, mas recomendada.</li>
+    <li><strong>Apud</strong>: use só quando não tiver acesso à obra original. Na chamada, aparece o autor original, o ano dele, <em>apud</em> e o autor consultado com o ano e a página. Na lista de referências entra apenas a obra consultada.</li>
+    <li><strong>Autoria na chamada</strong>: só a inicial maiúscula (Silva, e não SILVA). Até três autores, separados por ponto e vírgula entre parênteses; com mais de três, o primeiro seguido de <em>et al.</em></li>
+    <li><strong>Sem autor</strong>: usa-se a primeira palavra do título seguida de reticências entre colchetes, como em (Estatuto [...], 1990).</li>
+  </ul>
+
+  <h2>Limites e cuidados</h2>
+  <ul>
+    <li><strong>Só o sistema autor-data.</strong> O sistema numérico, as supressões ([...]), as interpolações e as notas de rodapé não são gerados aqui.</li>
+    <li><strong>A contagem de linhas é uma estimativa.</strong> O limite de três linhas é estimado em cerca de 260 caracteres (A4, fonte 12). Se a sua formatação for outra, escolha "Curta" ou "Longa" manualmente.</li>
+    <li><strong>Confira antes de entregar.</strong> Orientadores e periódicos podem pedir variações; confirme com o manual do seu curso ou da revista.</li>
+    <li><strong>Para a referência completa</strong>, use o <a href="/ferramentas/gerador-de-referencias/">gerador de referências</a>.</li>
+  </ul>
+</div>
