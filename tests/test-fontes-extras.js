@@ -62,6 +62,10 @@ teste("BDTD: normalização", () => {
   assert.equal(r.urlPagina, "https://bdtd.ibict.br/vufind/Record/UFOP_83");
   assert.ok(r.aberto);
   assert.equal(r.doi, "");
+  assert.equal(r.resumo, "");
+  const com = (d) => F("bdtd").normalizar({ id: "1", title: "T", rawData: { description: d } }).resumo;
+  assert.equal(com("Programa de Pós-Graduação em História. Departamento de História, Instituto de Ciências Humanas."), "");
+  assert.equal(com("[pt] O objeto estrito de investigação é a identidade narrativa de escritores brasileiros no século XX."), "O objeto estrito de investigação é a identidade narrativa de escritores brasileiros no século XX.");
   assert.deepEqual(F("bdtd").extrair({ resultCount: 9100, records: [1] }), { total: 9100, itens: [1] });
   assert.ok(B.referenciaAbnt(r).startsWith("BERGAMASCHINE, Gueise de Novaes."));
 });
