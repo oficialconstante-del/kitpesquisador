@@ -1,0 +1,83 @@
+---
+layout: base.njk
+titulo: "Conversor de referências: BibTeX, RIS e EndNote para ABNT, APA, MLA e Chicago"
+descricao: "Cole ou envie o arquivo exportado do Zotero, Mendeley ou EndNote (BibTeX, RIS, .enw) e receba a lista formatada em ABNT NBR 6023:2025, APA, MLA ou Chicago. Converta também entre BibTeX, RIS, EndNote e RefWorks. Grátis."
+scripts:
+  - referencias.js
+  - conversor.js
+---
+<nav class="trilha" aria-label="Você está em"><a href="/">Início</a> › <a href="/ferramentas/">Ferramentas</a> › Conversor de referências</nav>
+
+<h1>Conversor de referências</h1>
+<p class="texto">Cole o conteúdo (ou envie o arquivo) exportado do <strong>Zotero, Mendeley, EndNote</strong> ou de uma base de dados, em <strong>BibTeX, RIS ou EndNote (.enw)</strong>. O formato é reconhecido sozinho. Você recebe a lista em ordem alfabética na norma que escolher e pode baixá-la em outro formato. <strong>Tudo é feito no seu navegador; nada é enviado a servidor algum.</strong></p>
+
+<section class="ferramenta cartao" aria-label="Entrada">
+  <h2>1. Arquivo exportado</h2>
+  <label for="v-entrada">Cole aqui o conteúdo do arquivo (.bib, .ris ou .enw)</label>
+  <textarea id="v-entrada" class="mono" rows="10" spellcheck="false" placeholder="@article{silva2020,&#10;  author = {Silva, Maria da},&#10;  title = {Título do artigo},&#10;  journal = {Revista},&#10;  year = {2020}&#10;}"></textarea>
+  <div class="linha-controles">
+    <label class="botao botao-secundario rotulo-arquivo" for="v-arquivo">Enviar arquivo…
+      <input id="v-arquivo" type="file" accept=".bib,.bibtex,.ris,.enw,.txt,text/plain">
+    </label>
+    <button type="button" id="v-limpar" class="botao botao-secundario">Limpar</button>
+  </div>
+  <div id="v-estado" class="mensagem" role="status" aria-live="polite" hidden></div>
+</section>
+
+<section id="v-saida" class="ferramenta" aria-label="Resultado" hidden>
+  <h2>2. Lista formatada</h2>
+  <div class="linha-controles">
+    <div class="campo-largo">
+      <label for="v-estilo">Estilo</label>
+      <select id="v-estilo">
+        <option value="abnt">ABNT NBR 6023:2025</option>
+        <option value="apa">APA 7ª edição</option>
+        <option value="mla">MLA 9ª edição</option>
+        <option value="chicago">Chicago 17ª edição</option>
+      </select>
+    </div>
+    <div class="campo-largo">
+      <label for="v-lingua">Termos em APA, MLA e Chicago</label>
+      <select id="v-lingua">
+        <option value="en">Em inglês, como nos manuais (vol., no., pp.)</option>
+        <option value="pt">Em português (v., n., p.)</option>
+      </select>
+    </div>
+  </div>
+
+  <ol id="v-lista" class="lista-refs lista-convertida"></ol>
+
+  <div class="linha-controles">
+    <button type="button" id="v-copiar" data-goatcounter-click="conv-copiar" class="botao">Copiar lista</button>
+    <button type="button" id="v-enviar" class="botao botao-secundario">Adicionar à minha lista do gerador</button>
+    <span class="ref-status" id="v-status" role="status" aria-live="polite"></span>
+  </div>
+
+  <h3>Baixar em outro formato</h3>
+  <div class="linha-controles">
+    <button type="button" class="botao botao-secundario" data-exportar="bibtex" data-goatcounter-click="conv-baixar-bibtex">BibTeX (.bib)</button>
+    <button type="button" class="botao botao-secundario" data-exportar="endnote" data-goatcounter-click="conv-baixar-endnote">EndNote (.enw)</button>
+    <button type="button" class="botao botao-secundario" data-exportar="refman" data-goatcounter-click="conv-baixar-refman">Reference Manager (.ris)</button>
+    <button type="button" class="botao botao-secundario" data-exportar="refworks" data-goatcounter-click="conv-baixar-refworks">RefWorks (.txt)</button>
+  </div>
+</section>
+
+<div class="texto">
+  <h2>Como exportar do seu gerenciador</h2>
+  <ul>
+    <li><strong>Zotero:</strong> selecione os itens, clique com o botão direito em "Exportar itens…" e escolha BibTeX ou RIS. Abra o arquivo no Bloco de Notas e copie o conteúdo.</li>
+    <li><strong>Mendeley:</strong> selecione os documentos e use Arquivo → Exportar, em BibTeX ou RIS.</li>
+    <li><strong>EndNote:</strong> use Arquivo → Exportar e escolha "Refer/BibIX" ou o estilo "RefMan (RIS) Export".</li>
+    <li><strong>Bases de dados (Scopus, Web of Science, SciELO, PubMed):</strong> o botão "Exportar" oferece BibTeX ou RIS.</li>
+  </ul>
+
+  <h2>Limites e cuidados</h2>
+  <ul>
+    <li><strong>A conversão é um rascunho.</strong> Os arquivos exportados costumam ter campos faltando, títulos em maiúsculas e nomes de periódicos abreviados. Confira cada referência antes de usar.</li>
+    <li><strong>Tipos aproximados.</strong> O gerador cobre livro, artigo, capítulo, site e tese. Trabalhos em eventos viram capítulo, e relatórios e outros tipos viram livro, com um aviso na referência.</li>
+    <li><strong>Pessoa ou instituição.</strong> No RIS e no EndNote não há marca para autor institucional. Uma sigla em maiúsculas (IBGE) é reconhecida; nomes longos sem vírgula ficam como pessoa, com aviso.</li>
+    <li><strong>Títulos.</strong> O trecho antes dos dois-pontos fica em destaque e o que vem depois vira subtítulo, como pede a ABNT.</li>
+    <li><strong>RefWorks:</strong> a leitura aceita BibTeX, RIS e EndNote. Para importar do RefWorks, exporte em RIS.</li>
+    <li><strong>Para editar uma referência</strong>, adicione-a à sua lista e abra o <a href="/ferramentas/gerador-de-referencias/">gerador de referências</a>.</li>
+  </ul>
+</div>
