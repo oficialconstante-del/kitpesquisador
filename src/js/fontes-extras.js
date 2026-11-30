@@ -50,6 +50,13 @@
 
   /* ---------- BDTD (teses e dissertações brasileiras) ---------- */
 
+  // O campo "description" da BDTD traz o resumo em alguns repositórios e, em outros, só o nome do programa de pós-graduação.
+  function resumoBdtd(it) {
+    let d = it.rawData && it.rawData.description;
+    d = semHtml(Array.isArray(d) ? d[0] : d).replace(/^\[[a-z]{2,3}\]\s*/i, "");
+    return d.length < 60 || /^Programa de P[óo]s-Gradua[çc][ãa]o/i.test(d) ? "" : d;
+  }
+
   const bdtd = {
     valor: "bdtd",
     rotulo: "BDTD",
@@ -70,7 +77,7 @@
       if (p.idioma && ISO3[p.idioma]) partes.push(`filter%5B%5D=${enc(`language:"${ISO3[p.idioma]}"`)}`);
       const ordem = { recentes: "year", antigos: "year asc" }[p.ord];
       if (ordem) partes.push(`sort=${enc(ordem)}`);
-      for (const f of ["id", "title", "authors", "publicationDates", "languages", "urls", "institutions", "formats"]) partes.push(`field%5B%5D=${f}`);
+      for (const f of ["id", "title", "authors", "publicationDates", "languages", "urls", "institutions", "formats", "rawData"]) partes.push(`field%5B%5D=${f}`);
       return `${base.replace(/\/$/, "")}/vufind/api/v1/search?${partes.join("&")}`;
     },
     extrair(d) {
@@ -95,7 +102,7 @@
         urlAberta: url,
         aberto: true,
         citacoes: 0,
-        resumo: "",
+        resumo: resumoBdtd(it),
         volume: "",
         numero: "",
         paginas: "",
