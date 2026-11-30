@@ -7,7 +7,17 @@
     <nav aria-label="Principal">
       <ul class="menu">
         <li><a href="/"{% if page.url == "/" %} aria-current="page"{% endif %}>Buscador</a></li>
-        <li><a href="/ferramentas/"{% if page.url == "/ferramentas/" %} aria-current="page"{% endif %}>Ferramentas</a></li>
+        <li class="menu-sub">
+          <a href="/ferramentas/"{% if page.url == "/ferramentas/" %} aria-current="page"{% endif %}>Ferramentas</a>
+          <button type="button" class="menu-sub-botao" aria-expanded="false" aria-controls="submenu-ferramentas" aria-label="Abrir o menu de ferramentas"><span aria-hidden="true">▾</span></button>
+          <ul class="submenu" id="submenu-ferramentas">
+            <li><a href="/">Buscador Acadêmico</a></li>
+            <li><a href="/ferramentas-pdf/"{% if page.url == "/ferramentas-pdf/" %} aria-current="page"{% endif %}>Studio PDF</a></li>
+            <li><a href="/ferramentas/gerador-de-referencias/">Gerador de Referências</a></li>
+            <li><a href="/ferramentas/gerador-de-fichamentos/">Gerador de Fichamentos</a></li>
+            <li><a href="/ferramentas/contador-de-palavras/">Contador de Palavras e Caracteres</a></li>
+          </ul>
+        </li>
         <li><a href="/ferramentas-pdf/"{% if page.url == "/ferramentas-pdf/" %} aria-current="page"{% endif %}>Studio PDF</a></li>
         <li><a href="/fontes-de-pesquisa/"{% if page.url == "/fontes-de-pesquisa/" %} aria-current="page"{% endif %}>Fontes de pesquisa</a></li>
         <li><a href="/sobre/"{% if page.url == "/sobre/" %} aria-current="page"{% endif %}>Sobre</a></li>
