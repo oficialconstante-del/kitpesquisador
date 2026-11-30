@@ -1128,3 +1128,15 @@ html.est-aberto { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .progresso-barra { transition: none; } }
 
 .ref-abnt { margin: var(--espaco-2) 0 0; padding: var(--espaco-2) var(--espaco-3); border-left: 3px solid var(--cor-primaria); background: var(--cor-fundo-suave); border-radius: var(--raio-pequeno); font-size: 0.92rem; line-height: 1.5; user-select: all; overflow-wrap: anywhere; }
+
+/* ---- Resultado com cartão de métricas da obra à direita ---- */
+.resultado { display: grid; grid-template-columns: minmax(0, 1fr) 13.5rem; gap: var(--espaco-3) var(--espaco-4); align-items: start; }
+.resultado-corpo { min-width: 0; }
+.resultado-metricas { padding: var(--espaco-2) var(--espaco-3); border: 1px solid var(--cor-borda); border-radius: var(--raio-pequeno); background: var(--cor-fundo-suave); font-family: var(--fonte-interface); }
+.resultado-metricas h4 { margin: 0 0 var(--espaco-2); font-size: 0.8rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--cor-texto-suave); }
+.resultado-metricas dl { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: var(--espaco-2); }
+.resultado-metricas dl > div { min-width: 0; }
+.resultado-metricas dt { font-size: 0.74rem; color: var(--cor-texto-suave); line-height: 1.25; }
+.resultado-metricas dd { margin: 0; font-size: 1.15rem; font-weight: 700; color: var(--cor-primaria-escura); font-variant-numeric: tabular-nums; }
+.resultado-metricas-nota { margin: var(--espaco-2) 0 0; font-size: 0.76rem; color: var(--cor-texto-suave); }
+@media (max-width: 52rem) { .resultado { grid-template-columns: 1fr; } .resultado-metricas dl { grid-template-columns: repeat(3, 1fr); } }
