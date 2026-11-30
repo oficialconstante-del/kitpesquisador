@@ -263,7 +263,7 @@ details p { margin-top: var(--espaco-2); }
   grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
 }
 .buscador label { display: block; font-family: var(--fonte-interface); font-weight: 600; font-size: 0.9rem; margin-bottom: var(--espaco-1); }
-.buscador select, .buscador input[type="number"], .buscador input[type="password"] {
+.buscador select, .buscador input[type="number"], .buscador input[type="text"], .buscador input[type="password"] {
   width: 100%; font-family: var(--fonte-interface); font-size: 1rem; color: var(--cor-texto);
   background: var(--cor-superficie); border: 1px solid var(--cor-borda); border-radius: var(--raio-pequeno);
   padding: var(--espaco-2) var(--espaco-3);
@@ -601,7 +601,7 @@ section.ferramenta:not(.cartao) > h2:first-child { margin-top: 2.5rem; padding-b
 
 /* Campos: altura, borda e foco uniformes */
 .campo, .ferramenta textarea, .ferramenta select, .ferramenta input[type="number"], .ferramenta input[type="text"],
-.ferramenta input[type="date"], .ferramenta input[type="url"], .buscador select, .buscador input[type="number"], .buscador input[type="password"] {
+.ferramenta input[type="date"], .ferramenta input[type="url"], .buscador select, .buscador input[type="number"], .buscador input[type="text"], .buscador input[type="password"] {
   min-height: var(--altura-campo); border-color: var(--cor-linha-campo); border-radius: var(--raio-pequeno);
   transition: border-color .15s, box-shadow .15s;
 }
@@ -744,3 +744,13 @@ summary { padding: 0.15rem 0; }
 .lote-contagem { font-family: var(--fonte-interface); font-size: 0.9rem; color: var(--cor-texto-suave); }
 .lote-botoes { display: flex; flex-wrap: wrap; gap: var(--espaco-2); margin-left: auto; }
 @media (max-width: 40rem) { .lote-botoes { margin-left: 0; } }
+
+/* Métricas de citação */
+.metricas { margin: 1.25rem 0; }
+.metricas-topo { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.metricas-topo h2 { margin: 0; }
+.metricas-escopo { margin: .5rem 0 1rem; color: var(--cor-texto-suave, #5b6475); font-size: .95rem; }
+.metricas-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: .75rem; margin: 0 0 1rem; }
+.metrica { border: 1px solid var(--cor-borda, #d9dde5); border-radius: 8px; padding: .6rem .8rem; background: var(--cor-fundo-suave, rgba(0,0,0,.02)); }
+.metrica dt { font-size: .8rem; color: var(--cor-texto-suave, #5b6475); cursor: help; }
+.metrica dd { margin: .15rem 0 0; font-size: 1.2rem; font-weight: 600; font-variant-numeric: tabular-nums; }
