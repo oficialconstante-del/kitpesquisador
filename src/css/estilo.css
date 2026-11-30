@@ -257,7 +257,7 @@ details p { margin-top: var(--espaco-2); }
 }
 
 .filtros { border-bottom: none; margin-top: var(--espaco-3); }
-.filtros > summary { font-size: 0.95rem; color: var(--cor-primaria); }
+.filtros > .titulo-filtros { font-size: 0.95rem; color: var(--cor-primaria); font-family: var(--fonte-interface); font-weight: 600; margin: 0; }
 .grade-filtros {
   display: grid; gap: var(--espaco-3); margin-top: var(--espaco-3);
   grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
@@ -341,7 +341,7 @@ h2 { padding-bottom: var(--espaco-1); }
 .buscador.cartao { border-top-color: var(--cor-destaque); background: var(--cor-superficie); }
 .linha-busca input[type="search"] { border-color: var(--cor-linha-campo); font-family: var(--fonte-texto); }
 .linha-busca input[type="search"]:focus { border-color: var(--cor-primaria); }
-.filtros > summary { color: var(--cor-primaria-escura); font-weight: 600; }
+.filtros > .titulo-filtros { color: var(--cor-primaria-escura); font-weight: 600; }
 
 .lista-resultados { counter-reset: resultado; }
 .resultado { counter-increment: resultado; border-top: 1px solid var(--cor-borda); border-left: 4px solid var(--cor-primaria); }
@@ -727,7 +727,7 @@ summary { padding: 0.15rem 0; }
 /* ==========================================================================
    Buscador: filtros retráteis, seleção de resultados e exportação em lote
    ========================================================================== */
-.filtros > summary .selo { margin-left: var(--espaco-2); vertical-align: middle; }
+.filtros > .titulo-filtros .selo { margin-left: var(--espaco-2); vertical-align: middle; }
 .resultado { position: relative; }
 .resultado .selecionar {
   display: inline-flex; align-items: center; gap: var(--espaco-1); margin: 0 0 var(--espaco-2);
