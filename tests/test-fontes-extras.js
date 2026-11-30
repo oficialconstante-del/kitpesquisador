@@ -68,7 +68,7 @@ teste("BDTD: normalização", () => {
 
 teste("DOAJ: URL e normalização", () => {
   const u = dec(url("doaj", { de: "2010", idioma: "pt", pag: 2 }));
-  assert.ok(u.includes("/api/search/articles/(historiografia) AND bibjson.year:[2010 TO *] AND bibjson.journal.language:PT?pageSize=25&page=2"));
+  assert.ok(u.includes("/api/search/articles/(historiografia) AND bibjson.year:[2010 TO 2100] AND bibjson.journal.language:PT?pageSize=25&page=2"));
   assert.equal(url("doaj", { tipo: "livro" }), null);
   const r = F("doaj").normalizar({
     id: "abc123",
