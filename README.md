@@ -13,8 +13,12 @@ Site estático (Eleventy) com buscador acadêmico e ferramentas gratuitas para e
 
 - Contador de palavras e caracteres
 - Calculadora de média ponderada e nota necessária
+- Gerador de referências (ABNT, APA, MLA, Chicago) e gerador de fichamentos
+- Formatador de citações no texto (ABNT NBR 10520:2023: direta curta e longa, indireta, apud)
+- Conversor de referências: lê BibTeX, RIS e EndNote, formata na norma escolhida e converte entre formatos
+- Construtor de busca booleana (Scopus, Web of Science, PubMed, SciELO, Google Acadêmico)
 
-A lógica fica em `src/js/` e é testada com `npm test` (51 testes).
+A lógica fica em `src/js/` e é testada com `npm test`.
 
 ## Rodar no computador
 
