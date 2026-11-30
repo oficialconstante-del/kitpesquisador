@@ -600,6 +600,33 @@
     });
     document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !raiz.hidden) fechar(); });
   }
+  let pendente = null; // PDF trazido por ?pdf_url=, entregue à primeira ferramenta de PDF aberta
+
+  async function carregarPdfDaUrl(cards) {
+    let bruto; try { bruto = new URLSearchParams(location.search).get("pdf_url"); } catch (e) { return; }
+    if (!bruto) return;
+    const faixa = document.createElement("div"); faixa.className = "mensagem"; faixa.setAttribute("role", "status");
+    const grade = cards[0].parentElement; grade.parentElement.insertBefore(faixa, grade);
+    let u; try { u = new URL(bruto); } catch (e) { u = null; }
+    if (!u || !/^https?:$/.test(u.protocol)) { faixa.className = "mensagem erro"; faixa.textContent = "O endereço do PDF é inválido. Use um link que comece com http:// ou https://."; return; }
+    faixa.textContent = "Baixando o PDF indicado… escolha uma ferramenta quando terminar.";
+    const link = (txt) => { const a = document.createElement("a"); a.href = u.href; a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = txt; return a; };
+    try {
+      const r = await fetch(u.href, { credentials: "omit" });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const b = await r.blob();
+      if (b.type && !/pdf|octet-stream/i.test(b.type)) throw new Error("não é PDF");
+      const nome = decodeURIComponent((u.pathname.split("/").pop() || "documento")).replace(/\.pdf$/i, "") + ".pdf";
+      pendente = new File([b], nome, { type: "application/pdf" });
+      faixa.textContent = `PDF "${nome}" carregado. Escolha abaixo a ferramenta que deseja usar nele.`;
+    } catch (e) {
+      faixa.className = "mensagem alerta";
+      faixa.textContent = "O site de origem não permite que o Studio PDF baixe este arquivo diretamente (bloqueio de segurança do navegador, o CORS) ou o link não respondeu. Abra o PDF, salve no seu computador e arraste-o para a ferramenta desejada: ";
+      faixa.appendChild(link("abrir o PDF original"));
+      faixa.append(".");
+    }
+  }
+
 
   function abrir(id, deHash) {
     const f = FERR[id], card = cardDe(id); if (!f || !card) return;
@@ -611,7 +638,8 @@
     mensagem(""); renderOpcoes(); atualizarPalco();
     raiz.hidden = false; document.documentElement.classList.add("est-aberto");
     try { history.replaceState(null, "", "#" + id); } catch (e) {}
-    if (!deHash) $(".est-fechar", raiz).focus({ preventScroll: true });
+    if (!deHash) $(".est-fechar", raiz).focus({ preventScroll: true });    if (pendente && f.aceita === "pdf") adicionar([pendente]);
+
   }
   function fechar() {
     if (!raiz || raiz.hidden) return; raiz.hidden = true; document.documentElement.classList.remove("est-aberto");
@@ -628,8 +656,9 @@
 
   document.addEventListener("DOMContentLoaded", () => {
     const cards = document.querySelectorAll(".pdf-card"); if (!cards.length) return;
-    cards.forEach((c) => c.addEventListener("click", () => { cardAntes = c; abrir(c.dataset.id); }));
-    const h = location.hash.slice(1); if (FERR[h]) abrir(h, true);
+    cards.forEach((c) => c.addEventListener("click", () => { cardAntes = c; abrir(c.dataset.id); }));    carregarPdfDaUrl([...cards]).then(() => { const h2 = location.hash.slice(1); if (pendente && !S.id && FERR[h2]) abrir(h2, true); });
+    const h = location.hash.slice(1); if (FERR[h] && !new URLSearchParams(location.search).get("pdf_url")) abrir(h, true);
+
     window.addEventListener("hashchange", () => { const n = location.hash.slice(1); if (FERR[n] && n !== S.id) abrir(n, true); else if (!n && S.id) fechar(); });
   });
 })();
