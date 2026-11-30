@@ -8,9 +8,9 @@ const N_OPCOES = [25, 50, 100, 200]; // máximo de resultados por busca; acima d
 const MAX_REGISTROS = 10000; // limite de paginação do OpenAlex e do Crossref
 const MAX_REGISTROS_S2 = 1000; // a busca por relevância do Semantic Scholar vai até offset + limit = 1000
 const SELECT_OPENALEX =
-  "id,doi,title,display_name,publication_year,type,language,cited_by_count,open_access,primary_location,authorships,biblio,abstract_inverted_index";
+  "id,doi,title,display_name,publication_year,type,language,cited_by_count,open_access,primary_location,authorships,biblio,abstract_inverted_index,is_retracted";
 const SELECT_CROSSREF =
-  "DOI,title,author,container-title,issued,type,volume,issue,page,URL,is-referenced-by-count,abstract";
+  "DOI,title,author,container-title,issued,type,volume,issue,page,URL,is-referenced-by-count,abstract,update-to,updated-by";
 const CAMPOS_S2 =
   "title,authors,year,venue,journal,externalIds,url,openAccessPdf,isOpenAccess,citationCount,abstract,publicationTypes";
 
@@ -114,14 +114,106 @@ const PADRAO = {
   q: "", fonte: "openalex", fontes: ["openalex"], de: "", ate: "", tipo: "", idioma: "", area: "",
   oa: false, br: false, campo: "ta", ord: "relevancia", pag: 1,
   aut: "", tit: "", pub: "", issn: "", kw: "", n: 25,
+  orcid: "", doi: "", inst: "", excluir: "", kwop: "AND", mincit: "", fomento: "", isbn: "",
+  retr: true, rev: false, lic: "",
 };
+
+// Licenças abertas (só valem com "Somente acesso aberto"). `oa`: valor do filtro best_oa_location.license do OpenAlex.
+const LICENCAS = [
+  { valor: "", rotulo: "Qualquer licença" },
+  { valor: "cc-by", rotulo: "CC-BY", oa: "cc-by" },
+  { valor: "cc-by-sa", rotulo: "CC-BY-SA", oa: "cc-by-sa" },
+  { valor: "cc-by-nc", rotulo: "CC-BY-NC", oa: "cc-by-nc" },
+  { valor: "cc0", rotulo: "CC0 / Domínio Público", oa: "cc0|public-domain" },
+];
 
 const CAMPOS_TEXTO = ["aut", "tit", "pub", "kw"]; // campos de texto livre; o ISSN tem formato próprio
 
 // Há o que buscar? Vale o termo geral ou qualquer um dos campos específicos.
 function temBusca(p) {
-  return !!(p.q || p.aut || p.tit || p.pub || p.issn || p.kw);
+  return !!(p.q || p.aut || p.tit || p.pub || p.issn || p.kw || p.orcid || p.doi || p.inst || p.isbn || p.fomento);
 }
+
+/* ---------- identificadores e listas (ORCID, DOI, ISBN, termos) ---------- */
+
+// ORCID no formato 0000-0000-0000-000X, aceitando também a URL https://orcid.org/...; "" se não houver.
+function orcidFormatar(t) {
+  const m = String(t || "").toUpperCase().match(/(\d{4})-?(\d{4})-?(\d{4})-?(\d{3}[\dX])/);
+  return m ? `${m[1]}-${m[2]}-${m[3]}-${m[4]}` : "";
+}
+
+// Máscara enquanto o visitante digita: só dígitos e X, com hifens a cada quatro.
+function mascararOrcid(t) {
+  const d = String(t || "").toUpperCase().replace(/^.*orcid\.org\//i, "").replace(/[^0-9X]/g, "").slice(0, 16);
+  return d.replace(/(.{4})(?=.)/g, "$1-");
+}
+
+// Dígito verificador do ORCID (ISO 7064 MOD 11-2).
+function orcidConfere(o) {
+  const d = String(o || "").replace(/-/g, "");
+  if (!/^\d{15}[\dX]$/.test(d)) return false;
+  let total = 0;
+  for (let i = 0; i < 15; i++) total = (total + Number(d[i])) * 2;
+  const r = (12 - (total % 11)) % 11;
+  return d[15] === (r === 10 ? "X" : String(r));
+}
+
+// DOI limpo, vindo puro (10.1590/...) ou de um link (doi.org, dx.doi.org) ou de "doi:...".
+function extrairDoi(t) {
+  let x = String(t || "").trim();
+  try { x = decodeURIComponent(x); } catch (e) { /* mantém o texto */ }
+  const m = x.match(/10\.\d{4,9}\/[^\s"<>]+/);
+  return m ? m[0].replace(/[.,;)\]]+$/, "") : "";
+}
+
+// ISBN-10 ou ISBN-13 válido, só com dígitos (e X final no ISBN-10); "" se inválido.
+function normalizarIsbn(t) {
+  const d = String(t || "").toUpperCase().replace(/[^0-9X]/g, "");
+  if (/^\d{13}$/.test(d)) {
+    const soma = [...d.slice(0, 12)].reduce((a, c, i) => a + Number(c) * (i % 2 ? 3 : 1), 0);
+    return (10 - (soma % 10)) % 10 === Number(d[12]) ? d : "";
+  }
+  if (/^\d{9}[\dX]$/.test(d)) {
+    const soma = [...d.slice(0, 9)].reduce((a, c, i) => a + Number(c) * (10 - i), 0);
+    const v = d[9] === "X" ? 10 : Number(d[9]);
+    return (soma + v) % 11 === 0 ? d : "";
+  }
+  return "";
+}
+
+// Lista de termos separados por vírgula ou ponto e vírgula, sem repetições (até 10 termos).
+function listaTermos(t) {
+  const vistos = new Set();
+  const saida = [];
+  for (const x of KP.itensLista(t)) {
+    const v = x.slice(0, 60);
+    const k = v.toLowerCase();
+    if (!vistos.has(k)) { vistos.add(k); saida.push(v); }
+  }
+  return saida.slice(0, 10);
+}
+
+const aspasBusca = (t) => (/\s/.test(t) ? `"${t}"` : t);
+
+// Termo de busca geral: termo + palavras-chave. Com `booleano`, vários termos entram com AND/OR e os termos
+// excluídos com NOT (sintaxe do OpenAlex); sem ele (Crossref, Semantic Scholar), vão como texto simples.
+function termoBusca(p, booleano) {
+  const kws = KP.itensLista(p.kw);
+  let pos;
+  let agrupado = false; // o termo já vem entre parênteses
+  if (kws.length > 1 && booleano) {
+    const cl = `(${kws.map(aspasBusca).join(p.kwop === "OR" ? " OR " : " AND ")})`;
+    pos = p.q ? `(${p.q}) AND ${cl}` : cl;
+    agrupado = !p.q;
+  } else {
+    pos = [p.q, kws.length > 1 ? kws.join(" ") : kws[0] || ""].filter(Boolean).join(" ");
+  }
+  const ex = booleano ? listaTermos(p.excluir) : [];
+  if (pos && ex.length) pos = `${agrupado ? pos : `(${pos})`} NOT (${ex.map(aspasBusca).join(" OR ")})`;
+  return pos;
+}
+const kwPlano = (p) => KP.itensLista(p.kw).join(" ");
+const kwOrIgnorado = (p) => (p.kwop === "OR" && KP.itensLista(p.kw).length > 1 ? ["palavras-chave (OR)"] : []);
 
 /* ---------- utilidades ---------- */
 
@@ -170,6 +262,18 @@ function normalizarParametros(entrada) {
   for (const k of CAMPOS_TEXTO) p[k] = String(e[k] || "").replace(/\s+/g, " ").trim().slice(0, 200);
   const issn = String(e.issn || "").toUpperCase().replace(/[^0-9X]/g, "");
   p.issn = /^\d{7}[\dX]$/.test(issn) ? `${issn.slice(0, 4)}-${issn.slice(4)}` : "";
+  p.orcid = orcidFormatar(e.orcid);
+  p.doi = extrairDoi(e.doi);
+  p.inst = String(e.inst || "").replace(/\s+/g, " ").trim().slice(0, 200);
+  p.excluir = listaTermos(e.excluir).join(", ");
+  p.kwop = String(e.kwop || "").toUpperCase() === "OR" ? "OR" : "AND";
+  const mc = parseInt(e.mincit, 10);
+  p.mincit = Number.isFinite(mc) && mc > 0 ? String(Math.min(mc, 1000000)) : "";
+  p.fomento = String(e.fomento || "").replace(/\s+/g, " ").trim().slice(0, 200);
+  p.isbn = normalizarIsbn(e.isbn);
+  p.retr = !(e.retr === false || e.retr === "0" || e.retr === 0);
+  p.rev = e.rev === true || e.rev === "1";
+  p.lic = p.oa && dentro(LICENCAS, e.lic) ? String(e.lic) : "";
   const n = parseInt(e.n, 10);
   p.n = N_OPCOES.includes(n) ? n : PADRAO.n;
   const pag = p.n > POR_PAGINA ? 1 : parseInt(e.pag, 10);
@@ -184,6 +288,9 @@ function lerDaUrl(search) {
     idioma: u.get("idioma"), area: u.get("area"), oa: u.get("aberto"), br: u.get("br"),
     campo: u.get("campo"), ord: u.get("ord"), pag: u.get("p"),
     aut: u.get("aut"), tit: u.get("tit"), pub: u.get("pub"), issn: u.get("issn"), kw: u.get("kw"), n: u.get("n"),
+    orcid: u.get("orcid"), doi: u.get("doi"), inst: u.get("instituicao"), excluir: u.get("excluir"), kwop: u.get("kw_op"),
+    mincit: u.get("min_cit"), fomento: u.get("fomento"), isbn: u.get("isbn"), retr: u.get("excluir_retratados"),
+    rev: u.get("apenas_revisados"), lic: u.get("licenca"),
   });
 }
 
@@ -203,6 +310,12 @@ function paraUrl(p) {
   if (p.ord !== PADRAO.ord) u.set("ord", p.ord);
   for (const k of ["aut", "tit", "pub", "issn", "kw"]) if (p[k]) u.set(k, p[k]);
   if (p.n !== PADRAO.n) u.set("n", String(p.n));
+  // Só vão para a URL os campos preenchidos ou diferentes do padrão.
+  for (const [chave, k] of [["orcid", "orcid"], ["doi", "doi"], ["instituicao", "inst"], ["excluir", "excluir"], ["min_cit", "mincit"], ["fomento", "fomento"], ["isbn", "isbn"]]) if (p[k]) u.set(chave, p[k]);
+  if (p.kwop === "OR") u.set("kw_op", "OR");
+  if (p.retr === false) u.set("excluir_retratados", "0");
+  if (p.rev) u.set("apenas_revisados", "1");
+  if (p.lic) u.set("licenca", p.lic);
   if (p.pag > 1) u.set("p", String(p.pag));
   const s = u.toString();
   return s ? "?" + s : "";
@@ -229,6 +342,16 @@ function urlOpenAlex(p, base, chave, hoje) {
   if (p.tit) filtros.push(`title.search:${enc(paraFiltro(p.tit))}`);
   if (p.issn) filtros.push(`primary_location.source.issn:${p.issn}`);
   if (p.srcIds) filtros.push(`primary_location.source.id:${p.srcIds}`); // ids achados pelo nome da publicação
+  if (p.orcid) filtros.push(`authorships.author.orcid:https://orcid.org/${p.orcid}`);
+  const ror = KP.rorDe(p.inst);
+  if (ror) filtros.push(`authorships.institutions.ror:https://ror.org/${ror}`);
+  else if (p.inst) filtros.push(`raw_affiliation_strings.search:${enc(paraFiltro(p.inst))}`);
+  if (p.fundIds) filtros.push(`funders.id:${p.fundIds}`); // ids achados pelo nome da agência de fomento
+  if (Number(p.mincit) > 0) filtros.push(`cited_by_count:>${Number(p.mincit) - 1}`);
+  if (p.retr) filtros.push("is_retracted:false");
+  if (p.rev && !(tipo && tipo.openalex)) filtros.push("type:!preprint");
+  const lic = LICENCAS.find((l) => l.valor === p.lic);
+  if (p.oa && lic && lic.oa) filtros.push(`best_oa_location.license:${lic.oa}`);
   if (p.area) {
     const [nivel, id] = p.area.split(":");
     filtros.push(nivel === "campo" ? `primary_topic.field.id:${id}` : `primary_topic.subfield.id:${id}`);
@@ -236,7 +359,7 @@ function urlOpenAlex(p, base, chave, hoje) {
   if (p.ord === "recentes" && hoje) filtros.push(`to_publication_date:${hoje}`);
   const partes = [];
   // As palavras-chave entram junto do termo geral (o OpenAlex não tem filtro próprio para elas).
-  const termo = [p.q, p.kw].filter(Boolean).join(" ");
+  const termo = termoBusca(p, true);
   if (termo) {
     if (p.campo === "ta") filtros.push(`title_and_abstract.search:${enc(paraFiltro(termo))}`);
     else partes.push(`search=${enc(termo)}`);
@@ -249,6 +372,13 @@ function urlOpenAlex(p, base, chave, hoje) {
   return `${base.replace(/\/$/, "")}/works?${partes.join("&")}`;
 }
 
+// Consulta de uma obra só, pelo DOI.
+function urlOpenAlexDoi(doi, base, chave) {
+  const partes = [`select=${SELECT_OPENALEX}`];
+  if (chave) partes.push(`api_key=${enc(chave)}`);
+  return `${base.replace(/\/$/, "")}/works/https://doi.org/${doi.split("/").map(enc).join("/")}?${partes.join("&")}`;
+}
+
 // Filtros que o Crossref não oferece e que, por isso, são ignorados nessa fonte.
 function filtrosIgnoradosCrossref(p) {
   const lista = [];
@@ -258,7 +388,9 @@ function filtrosIgnoradosCrossref(p) {
   if (p.br) lista.push("instituição no Brasil");
   const tipo = TIPOS_BUSCA.find((t) => t.valor === p.tipo);
   if (tipo && tipo.valor && !tipo.crossref) lista.push("tipo");
-  return lista;
+  if (KP.rorDe(p.inst)) lista.push("instituição (ROR)");
+  if (p.lic) lista.push("licença");
+  return lista.concat(kwOrIgnorado(p));
 }
 
 function urlCrossref(p, base, hoje) {
@@ -269,8 +401,12 @@ function urlCrossref(p, base, hoje) {
   const tipo = TIPOS_BUSCA.find((t) => t.valor === p.tipo);
   if (tipo && tipo.crossref) filtros.push(`type:${tipo.crossref}`);
   if (p.issn) filtros.push(`issn:${p.issn}`);
+  if (p.orcid) filtros.push(`orcid:${p.orcid}`);
+  if (p.isbn) filtros.push(`isbn:${p.isbn}`);
   const partes = [];
-  const termo = [p.q, p.kw].filter(Boolean).join(" "); // sem filtro de palavras-chave: vão no termo geral
+  const termo = termoBusca(p, false); // sem filtro de palavras-chave: vão no termo geral
+  if (p.inst && !KP.rorDe(p.inst)) partes.push(`query.affiliation=${enc(p.inst)}`);
+  if (p.fomento) partes.push(`query.funder-name=${enc(p.fomento)}`);
   if (termo) partes.push(`query=${enc(termo)}`);
   if (p.aut) partes.push(`query.author=${enc(p.aut)}`);
   if (p.tit) partes.push(`query.title=${enc(p.tit)}`);
@@ -294,6 +430,12 @@ function filtrosIgnoradosS2(p) {
   if (p.br) lista.push("instituição no Brasil");
   if (p.aut) lista.push("autor");
   if (p.issn) lista.push("ISSN");
+  if (p.orcid) lista.push("ORCID");
+  if (p.inst) lista.push("instituição");
+  if (p.fomento) lista.push("agência de fomento");
+  if (p.isbn) lista.push("ISBN");
+  if (p.lic) lista.push("licença");
+  lista.push(...kwOrIgnorado(p));
   const tipo = TIPOS_BUSCA.find((t) => t.valor === p.tipo);
   if (tipo && tipo.valor && !tipo.s2) lista.push("tipo");
   if (p.area && !AREAS_S2[p.area]) lista.push("área");
@@ -414,7 +556,8 @@ function juntarNomes(l) {
 
 function urlSemantic(p, base) {
   // O Semantic Scholar busca em título e resumo: título e palavras-chave entram no texto da consulta; a publicação vira "venue".
-  const partes = [`query=${enc([p.q, p.tit, p.kw].filter(Boolean).join(" "))}`];
+  const partes = [`query=${enc([p.q, p.tit, kwPlano(p)].filter(Boolean).join(" "))}`];
+  if (Number(p.mincit) > 0) partes.push(`minCitationCount=${Number(p.mincit)}`);
   if (p.pub) partes.push(`venue=${enc(p.pub)}`);
   if (p.de || p.ate) partes.push(`year=${p.de || ""}-${p.ate || ""}`);
   const tipo = TIPOS_BUSCA.find((t) => t.valor === p.tipo);
@@ -471,11 +614,18 @@ function normalizarOpenAlex(w) {
     urlAberta: urlSegura(oa.oa_url) || urlSegura(loc.pdf_url),
     aberto: !!oa.is_oa,
     citacoes: w.cited_by_count || 0,
+    retratado: !!w.is_retracted,
     resumo: reconstruirResumo(w.abstract_inverted_index),
     volume: biblio.volume || "",
     numero: biblio.issue || "",
     paginas: primeira && ultima && primeira !== ultima ? `${primeira}-${ultima}` : primeira,
   };
+}
+
+// Obra retratada (tem aviso de retratação em "updated-by") ou o próprio aviso de retratação ("update-to").
+function crossrefRetratado(it) {
+  const tipos = [...(it["update-to"] || []), ...(it["updated-by"] || [])].map((u) => String((u && u.type) || "").toLowerCase());
+  return tipos.includes("retraction") || /^retract(ed|ion)\b/i.test((it.title && it.title[0]) || "");
 }
 
 function normalizarCrossref(it) {
@@ -500,6 +650,7 @@ function normalizarCrossref(it) {
     urlAberta: "",
     aberto: false,
     citacoes: it["is-referenced-by-count"] || 0,
+    retratado: crossrefRetratado(it),
     resumo: limparJats(it.abstract),
     volume: it.volume || "",
     numero: it.issue || "",
@@ -607,7 +758,7 @@ function referenciaAbnt(r) {
 /* ---------- outras bases (somente links, sem consulta automática) ---------- */
 
 function urlsOutrasBases(p) {
-  const texto = [p.q, p.tit, p.kw].filter(Boolean).join(" ") || p.aut || p.pub || p.issn || "";
+  const texto = [p.q, p.tit, kwPlano(p)].filter(Boolean).join(" ") || p.doi || p.aut || p.pub || p.issn || p.isbn || p.orcid || p.fomento || p.inst || "";
   const q = enc(texto);
   let scholar = `https://scholar.google.com/scholar?hl=pt-BR&q=${q}`;
   if (p.aut) scholar += `&as_sauthors=${enc(p.aut)}`;
@@ -666,7 +817,10 @@ function resultadoParaRef(r) {
 function contarFiltros(p) {
   const fs = (p.fontes && p.fontes.length ? p.fontes : [p.fonte || PADRAO.fonte]).slice().sort().join(",");
   let n = 0;
-  for (const k of ["de", "ate", "tipo", "idioma", "area", "aut", "tit", "pub", "issn", "kw"]) if (p[k]) n++;
+  for (const k of ["de", "ate", "tipo", "idioma", "area", "aut", "tit", "pub", "issn", "kw", "orcid", "doi", "inst", "excluir", "mincit", "fomento", "isbn", "lic"]) if (p[k]) n++;
+  if (p.kwop === "OR") n++;
+  if (p.retr === false) n++;
+  if (p.rev) n++;
   if (p.n && p.n !== PADRAO.n) n++;
   if (p.oa) n++;
   if (p.br) n++;
@@ -699,6 +853,91 @@ function adicionarRef(lista, ref) {
 const SEM_CITACAO = ["bdtd", "doaj", "hal", "zenodo"];
 
 const somar = (v) => v.reduce((a, b) => a + b, 0);
+
+/* ---------- plano de consulta e filtros no navegador ---------- */
+
+const FONTES_DOI = ["openalex", "crossref", "datacite"]; // resolvem um DOI direto, sem busca
+const SEM_REVISAO = ["zenodo", "datacite"]; // repositórios sem revisão por pares
+const MINCIT_NATIVO = ["openalex", "semantic", "europepmc", "datacite"]; // aplicam o mínimo de citações na própria API
+const NOMES_BASES = () => NOMES_FONTE;
+
+// Decide quais bases consultar: só as que resolvem DOI (busca por DOI) ou, sem isso, todas as marcadas menos
+// as que não têm como atender ao filtro (sem dados de citações ou sem revisão por pares), poupando requisições.
+function planejarFontes(p) {
+  const todas = p.fontes && p.fontes.length ? p.fontes : [p.fonte || PADRAO.fonte];
+  if (p.doi) {
+    // Todas as bases que resolvem DOI são consultadas (é rápido), mesmo que o visitante tenha marcado só uma delas.
+    return { fontes: FONTES_DOI, modoDoi: true, puladas: todas.filter((f) => !FONTES_DOI.includes(f)).map((f) => ({ fonte: f, motivo: "não resolve DOI direto" })) };
+  }
+  const fontes = [];
+  const puladas = [];
+  for (const f of todas) {
+    if (Number(p.mincit) > 0 && SEM_CITACAO.includes(f)) puladas.push({ fonte: f, motivo: "não informa citações" });
+    else if (p.rev && SEM_REVISAO.includes(f)) puladas.push({ fonte: f, motivo: "não é revisada por pares" });
+    else fontes.push(f);
+  }
+  return { fontes, modoDoi: false, puladas };
+}
+
+const semAcentoBusca = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+// O texto contém o termo como palavra inteira? (sem diferenciar maiúsculas nem acentos; equivale a \b com acentos.)
+function contemTermo(texto, termo) {
+  const t = semAcentoBusca(termo).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  if (!t) return false;
+  return new RegExp(`(^|[^\\p{L}\\p{N}])${t}($|[^\\p{L}\\p{N}])`, "u").test(semAcentoBusca(texto));
+}
+
+// Filtros aplicados no navegador sobre o que a base devolveu: termos excluídos, retratadas, pré-publicações
+// (quando só revisadas) e mínimo de citações nas bases que não o aplicam sozinhas.
+function posFiltrar(r, p, fonte) {
+  const rem = { excluir: 0, mincit: 0, rev: 0, retr: 0 };
+  const ex = listaTermos(p.excluir);
+  const min = Number(p.mincit) || 0;
+  const resultados = r.resultados.filter((x) => {
+    if (p.retr && x.retratado) { rem.retr++; return false; }
+    if (p.rev && x.tipo === "Preprint") { rem.rev++; return false; }
+    if (min > 0 && !MINCIT_NATIVO.includes(fonte) && (x.citacoes || 0) < min) { rem.mincit++; return false; }
+    if (ex.length) {
+      const texto = `${x.titulo || ""} ${x.resumo || ""}`;
+      if (ex.some((e) => contemTermo(texto, e))) { rem.excluir++; return false; }
+    }
+    return true;
+  });
+  return { ...r, resultados, removidos: rem };
+}
+
+const somarRemovidos = (lista) => lista.reduce((a, r) => {
+  for (const k of Object.keys(a)) a[k] += (r && r[k]) || 0;
+  return a;
+}, { excluir: 0, mincit: 0, rev: 0, retr: 0 });
+
+// Frases para a barra de status sobre o que foi pulado e o que foi filtrado no navegador.
+function descreverPlano(p, plano, removidos) {
+  const frases = [];
+  const nomes = NOMES_FONTE;
+  if (plano.modoDoi) {
+    const outros = ["q", "aut", "tit", "pub", "issn", "kw", "orcid", "inst", "isbn", "fomento"].some((k) => p[k]);
+    frases.push(`Busca por DOI: consultados só ${juntarNomes(plano.fontes.map((f) => nomes[f]))}, que resolvem o DOI direto${plano.puladas.length ? ` (${juntarNomes(plano.puladas.map((x) => nomes[x.fonte]))} não resolve${plano.puladas.length > 1 ? "m" : ""})` : ""}${outros ? "; os demais campos foram ignorados" : ""}.`);
+  } else {
+    const porMotivo = new Map();
+    for (const x of plano.puladas) porMotivo.set(x.motivo, (porMotivo.get(x.motivo) || []).concat(nomes[x.fonte]));
+    const pul = Array.from(porMotivo, ([m, l]) => `${juntarNomes(l)} (${m})`);
+    if (pul.length) frases.push(`Bases puladas: ${pul.join("; ")}.`);
+    const rem = removidos || {};
+    const partes = [];
+    if (rem.excluir) partes.push(`${rem.excluir} por conterem termos excluídos`);
+    if (rem.mincit) partes.push(`${rem.mincit} abaixo do mínimo de citações`);
+    if (rem.retr) partes.push(`${rem.retr} retratadas`);
+    if (rem.rev) partes.push(`${rem.rev} pré-publicações`);
+    if (partes.length) frases.push(`Removidas no navegador: ${partes.join(", ")}.`);
+    if (p.retr && plano.fontes.some((f) => !["openalex", "crossref", "europepmc"].includes(f))) {
+      frases.push("Retratações só são verificadas no OpenAlex, no Crossref e no Europe PMC.");
+    }
+    if (listaTermos(p.excluir).length && plano.fontes.length) frases.push("Termos excluídos aplicados também no navegador, em título e resumo.");
+  }
+  return frases.join(" ");
+}
 
 // h-index: maior h tal que h obras têm pelo menos h citações cada.
 function indiceH(cit) {
@@ -781,7 +1020,9 @@ function textoMetricas(m, titulo) {
 
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
-    temBusca, N_OPCOES, SEM_CITACAO, indiceH, indiceG, calcularMetricas, linhasMetricas, textoMetricas,
+    temBusca, LICENCAS, orcidFormatar, mascararOrcid, orcidConfere, extrairDoi, normalizarIsbn, listaTermos, termoBusca,
+    urlOpenAlexDoi, planejarFontes, contemTermo, posFiltrar, somarRemovidos, descreverPlano, crossrefRetratado,
+    N_OPCOES, SEM_CITACAO, indiceH, indiceG, calcularMetricas, linhasMetricas, textoMetricas,
     POR_PAGINA, MAX_REGISTROS, PADRAO, TIPOS: TIPOS_BUSCA, AREAS, IDIOMAS, ORDENS,
     normalizarParametros, lerDaUrl, paraUrl, urlOpenAlex, urlCrossref, filtrosIgnoradosCrossref,
     urlSemantic, filtrosIgnoradosS2, filtrosIgnorados, maxRegistros, normalizarSemantic, AREAS_S2, MAX_REGISTROS_S2,
@@ -811,7 +1052,11 @@ if (typeof document !== "undefined") {
       q: $("q"), de: $("de"), ate: $("ate"), tipo: $("tipo"),
       idioma: $("idioma"), area: $("area"), oa: $("oa"), br: $("br"), campo: $("campo"), ord: $("ord"),
       aut: $("aut"), tit: $("tit"), pub: $("pub"), issn: $("issn"), kw: $("kw"), n: $("n"),
+      orcid: $("orcid"), doi: $("doi"), inst: $("inst"), excluir: $("excluir"), kwop: $("kwop"), mincit: $("mincit"),
+      fomento: $("fomento"), isbn: $("isbn"), retr: $("retr"), rev: $("rev"), lic: $("lic"),
     };
+    const campoLicenca = $("campo-licenca");
+    let planoAtual = { fontes: [], puladas: [], modoDoi: false }; // bases realmente consultadas na última busca
     const painelMetricas = $("metricas");
     let fontesAtuais = []; // bases da busca em exibição (para as métricas)
     const status = $("status");
@@ -857,6 +1102,7 @@ if (typeof document !== "undefined") {
     preencher(campos.area, AREAS);
     preencher(campos.ord, ORDENS);
     preencher(campos.campo, CAMPOS_BUSCA);
+    preencher(campos.lic, LICENCAS);
     preencher(campos.n, N_OPCOES.map((n) => ({ valor: String(n), rotulo: n === POR_PAGINA ? `${n} (com páginas)` : `${n} (de uma vez)` })));
 
     try { chaveInput.value = localStorage.getItem(CHAVE_LS) || ""; } catch (e) { /* sem armazenamento */ }
@@ -873,6 +1119,9 @@ if (typeof document !== "undefined") {
         tipo: campos.tipo.value, idioma: campos.idioma.value, area: campos.area.value,
         oa: campos.oa.checked, br: campos.br.checked, campo: campos.campo.value, ord: campos.ord.value, pag: 1,
         aut: campos.aut.value, tit: campos.tit.value, pub: campos.pub.value, issn: campos.issn.value, kw: campos.kw.value, n: campos.n.value,
+        orcid: campos.orcid.value, doi: campos.doi.value, inst: campos.inst.value, excluir: campos.excluir.value, kwop: campos.kwop.value,
+        mincit: campos.mincit.value, fomento: campos.fomento.value, isbn: campos.isbn.value,
+        retr: campos.retr.checked, rev: campos.rev.checked, lic: campos.lic.value,
       });
     }
 
@@ -882,7 +1131,11 @@ if (typeof document !== "undefined") {
       campos.oa.checked = p.oa; campos.br.checked = p.br; campos.campo.value = p.campo; campos.ord.value = p.ord;
       campos.aut.value = p.aut; campos.tit.value = p.tit; campos.pub.value = p.pub; campos.issn.value = p.issn; campos.kw.value = p.kw;
       campos.n.value = String(p.n);
+      campos.orcid.value = p.orcid; campos.doi.value = p.doi; campos.inst.value = p.inst; campos.excluir.value = p.excluir;
+      campos.kwop.value = p.kwop; campos.mincit.value = p.mincit; campos.fomento.value = p.fomento; campos.isbn.value = p.isbn;
+      campos.retr.checked = p.retr; campos.rev.checked = p.rev; campos.lic.value = p.lic;
       atualizarFonte();
+      atualizarCamposDependentes();
     }
 
     // Filtros que cada fonte aceita (ano e tipo valem para todas).
@@ -913,6 +1166,28 @@ if (typeof document !== "undefined") {
       nota.hidden = !partes.length;
       nota.textContent = partes.join(" ");
     }
+
+    // A licença só aparece com "Somente acesso aberto"; ORCID, DOI e ISBN ganham uma validação visual leve.
+    function marcarValidade(campo, vazio, valido, dica) {
+      const invalido = !vazio && !valido;
+      campo.setAttribute("aria-invalid", invalido ? "true" : "false");
+      campo.title = invalido ? dica : "";
+    }
+    function atualizarCamposDependentes() {
+      campoLicenca.hidden = !campos.oa.checked;
+      if (!campos.oa.checked) campos.lic.value = "";
+      const o = campos.orcid.value.trim();
+      marcarValidade(campos.orcid, !o, orcidConfere(o), "ORCID inválido: use 16 caracteres no formato 0000-0000-0000-000X.");
+      const d = campos.doi.value.trim();
+      marcarValidade(campos.doi, !d, !!extrairDoi(d), "Não parece um DOI (deve começar com 10.xxxx/).");
+      const i = campos.isbn.value.trim();
+      marcarValidade(campos.isbn, !i, !!normalizarIsbn(i), "ISBN inválido: confira os 10 ou 13 dígitos.");
+    }
+    campos.orcid.addEventListener("input", () => {
+      const m = mascararOrcid(campos.orcid.value);
+      if (m !== campos.orcid.value) campos.orcid.value = m;
+    });
+    campos.doi.addEventListener("change", () => { const d = extrairDoi(campos.doi.value); if (d) campos.doi.value = d; });
 
     function atualizarSeloFiltros() {
       const n = contarFiltros(lerFormulario());
@@ -1208,7 +1483,13 @@ if (typeof document !== "undefined") {
       lote.hidden = true;
       painelMetricas.hidden = true;
       if (!temBusca(p)) { mostrarMensagem(""); return; }
-      fontesAtuais = p.fontes;
+      const plano = planejarFontes(p);
+      if (!plano.fontes.length) {
+        mostrarMensagem(`Nenhuma das bases marcadas pode atender a este filtro: ${descreverPlano(p, plano, null)} Marque também o OpenAlex, o Crossref ou outra base com dados de citação.`, "alerta");
+        return;
+      }
+      planoAtual = plano;
+      fontesAtuais = plano.fontes;
       if (window.kpEvento) window.kpEvento("busca-" + p.fontes.join("+"));
       controle = new AbortController();
       const meu = controle;
@@ -1216,30 +1497,36 @@ if (typeof document !== "undefined") {
       const hoje = new Date().toISOString().slice(0, 10);
       let chave = "";
       try { chave = localStorage.getItem(CHAVE_LS) || ""; } catch (e) { /* ok */ }
-      if (p.fontes.length > 1) { await executarCombinada(p, meu, hoje, chave); return; }
+      if (plano.fontes.length > 1) { await executarCombinada(p, meu, hoje, chave, plano); return; }
+      const f1 = plano.fontes[0];
       try {
-        const { total, totalReal, resultados } = await consultar(p.fonte, p, meu, hoje, chave, false);
+        const { total, totalReal, resultados, removidos } = await consultar(f1, p, meu, hoje, chave, false);
+        const nota = descreverPlano(p, plano, removidos);
         if (!resultados.length) {
-          mostrarMensagem("Nenhum resultado. Tente menos filtros, outros termos ou outra fonte.", "alerta");
+          mostrarMensagem(`${p.doi ? "DOI não encontrado nas bases consultadas." : "Nenhum resultado. Tente menos filtros, outros termos ou outra fonte."} ${nota}`.trim(), "alerta");
           return;
         }
         const ini = (p.pag - 1) * POR_PAGINA + 1;
-        const ignorados = filtrosIgnorados(p);
-        let msg = `${nf.format(totalReal)} resultados no ${NOMES_FONTE[p.fonte]}. Mostrando ${nf.format(ini)}–${nf.format(ini + resultados.length - 1)}.`;
-        if (totalReal > total) msg += ` O ${NOMES_FONTE[p.fonte]} só permite navegar pelos ${nf.format(maxRegistros(p.fonte))} primeiros; refine a busca para ver outros.`;
+        const ignorados = p.doi ? [] : filtrosIgnorados({ ...p, fonte: f1 });
+        let msg = p.doi
+          ? `Obra localizada pelo DOI no ${NOMES_FONTE[f1]}.`
+          : `${nf.format(totalReal)} resultados no ${NOMES_FONTE[f1]}. Mostrando ${nf.format(ini)}–${nf.format(ini + resultados.length + ((removidos && Object.values(removidos).reduce((a, b) => a + b, 0)) || 0) - 1)}.`;
+        if (totalReal > total) msg += ` O ${NOMES_FONTE[f1]} só permite navegar pelos ${nf.format(maxRegistros(f1))} primeiros; refine a busca para ver outros.`;
         if (ignorados.length) msg += ` Filtros ignorados nesta fonte: ${ignorados.join(", ")}.`;
+        if (nota) msg += " " + nota;
         mostrarMensagem(msg, "");
         desenharResultados(resultados);
         desenharPaginacao(p, total);
       } catch (e) {
         if (e.name === "AbortError") return;
-        mostrarMensagem(mensagemErro(p.fonte, e), "erro");
+        mostrarMensagem(mensagemErro(f1, e), "erro");
       }
     }
 
-    // Ids das publicações do OpenAlex cujo nome combina com o texto (o OpenAlex filtra por id, não por nome).
-    async function idsDePublicacao(nome, ctl, chave) {
-      const url = `${baseOpenAlex.replace(/\/$/, "")}/sources?search=${enc(nome)}&per_page=5&select=id${chave ? `&api_key=${enc(chave)}` : ""}`;
+    // Ids das publicações ("sources") ou agências de fomento ("funders") do OpenAlex cujo nome combina com o
+    // texto (o OpenAlex filtra por id, não por nome).
+    async function idsOpenAlex(entidade, nome, ctl, chave) {
+      const url = `${baseOpenAlex.replace(/\/$/, "")}/${entidade}?search=${enc(nome)}&per_page=5&select=id${chave ? `&api_key=${enc(chave)}` : ""}`;
       const r = await fetch(url, { signal: ctl.signal });
       if (!r.ok) { const e = new Error("http"); e.status = r.status; throw e; }
       const d = await r.json();
@@ -1249,11 +1536,42 @@ if (typeof document !== "undefined") {
     // Consulta uma fonte e devolve { total (paginável), totalReal, resultados }. Com `n` acima de 25,
     // carrega várias páginas da fonte e junta os resultados.
     async function consultar(fonte, p, ctl, hoje, chave, silencioso) {
+      if (p.doi) return consultarDoi(fonte, p, ctl, chave);
+      return posFiltrar(await consultarVarias(fonte, p, ctl, hoje, chave, silencioso), p, fonte);
+    }
+
+    // Busca por DOI: consulta direta de uma obra só (OpenAlex, Crossref ou DataCite); 404 = não encontrada.
+    async function consultarDoi(fonte, p, ctl, chave) {
+      const vazio = { total: 0, totalReal: 0, resultados: [], removidos: {} };
+      const caminho = p.doi.split("/").map(enc).join("/");
+      let url;
+      if (fonte === "openalex") url = urlOpenAlexDoi(p.doi, baseOpenAlex, chave);
+      else if (fonte === "crossref") url = `${baseCrossref.replace(/\/$/, "")}/works/${caminho}`;
+      else if (fonte === "datacite") url = `${baseExtra("datacite").replace(/\/$/, "")}/dois/${caminho}`;
+      else return vazio;
+      const r = await fetch(url, { signal: ctl.signal });
+      if (r.status === 404) return vazio;
+      if (!r.ok) { const e = new Error("http"); e.status = r.status; throw e; }
+      const d = await r.json();
+      const item = fonte === "openalex" ? normalizarOpenAlex(d) : fonte === "crossref" ? normalizarCrossref(d.message || {}) : KP.POR_VALOR.datacite.normalizar(d.data || {});
+      return { total: 1, totalReal: 1, resultados: [item], removidos: {} };
+    }
+
+    async function consultarVarias(fonte, p, ctl, hoje, chave, silencioso) {
       let base = p;
-      if (fonte === "openalex" && p.pub && !p.issn) {
-        const ids = await idsDePublicacao(p.pub, ctl, chave);
-        if (!ids) return { total: 0, totalReal: 0, resultados: [] };
-        base = { ...p, srcIds: ids };
+      if (fonte === "openalex") {
+        const extra = {};
+        if (p.pub && !p.issn) {
+          const ids = await idsOpenAlex("sources", p.pub, ctl, chave);
+          if (!ids) return { total: 0, totalReal: 0, resultados: [] };
+          extra.srcIds = ids;
+        }
+        if (p.fomento) {
+          const ids = await idsOpenAlex("funders", p.fomento, ctl, chave);
+          if (!ids) return { total: 0, totalReal: 0, resultados: [] };
+          extra.fundIds = ids;
+        }
+        base = { ...p, ...extra };
       }
       const paginas = Math.max(1, Math.ceil(Math.min(p.n, maxRegistros(fonte)) / POR_PAGINA));
       const primeira = await consultarPagina(fonte, { ...base, pag: 1 }, ctl, hoje, chave, silencioso);
@@ -1355,15 +1673,16 @@ if (typeof document !== "undefined") {
       return `Não foi possível consultar o ${NOMES_FONTE[fonte]} agora. Verifique sua conexão ou tente outra fonte.`;
     }
 
-    async function executarCombinada(p, ctl, hoje, chave) {
-      mostrarMensagem(`Buscando em ${juntarNomes(p.fontes.map((f) => NOMES_FONTE[f]))}…`, "");
-      const res = await Promise.allSettled(p.fontes.map((f) => consultar(f, p, ctl, hoje, chave, true)));
+    async function executarCombinada(p, ctl, hoje, chave, plano) {
+      const fs = plano.fontes;
+      mostrarMensagem(`Buscando em ${juntarNomes(fs.map((f) => NOMES_FONTE[f]))}…`, "");
+      const res = await Promise.allSettled(fs.map((f) => consultar(f, p, ctl, hoje, chave, true)));
       if (ctl.signal.aborted) return;
       const ok = [];
       const falhas = [];
       res.forEach((r, i) => {
-        if (r.status === "fulfilled") ok.push({ fonte: p.fontes[i], ...r.value });
-        else falhas.push({ fonte: p.fontes[i], erro: r.reason || {} });
+        if (r.status === "fulfilled") ok.push({ fonte: fs[i], ...r.value });
+        else falhas.push({ fonte: fs[i], erro: r.reason || {} });
       });
       if (!ok.length) {
         mostrarMensagem(falhas.map((f) => mensagemErro(f.fonte, f.erro)).join(" "), "erro");
@@ -1373,16 +1692,18 @@ if (typeof document !== "undefined") {
       const avisoFalhas = falhas.map((f) =>
         `O ${NOMES_FONTE[f.fonte]} não respondeu${f.fonte === "semantic" ? " (limite compartilhado; tente de novo em alguns segundos)" : ""}.`
       ).join(" ");
+      const notaPlano = descreverPlano(p, plano, somarRemovidos(ok.map((o) => o.removidos)));
       if (!mescla.length) {
-        mostrarMensagem(("Nenhum resultado. Tente menos filtros ou outros termos. " + avisoFalhas).trim(), "alerta");
+        mostrarMensagem(`${p.doi ? "DOI não encontrado nas bases consultadas." : "Nenhum resultado. Tente menos filtros ou outros termos."} ${notaPlano} ${avisoFalhas}`.replace(/\s+/g, " ").trim(), "alerta");
         return;
       }
       const contagens = ok.map((o) => `${NOMES_FONTE[o.fonte]} (${nf.format(o.totalReal)})`);
       let msg = `Busca combinada em ${juntarNomes(contagens)}. ${p.n > POR_PAGINA ? "Exibindo" : `Página ${nf.format(p.pag)}:`} ${nf.format(mescla.length)} ${mescla.length === 1 ? "obra" : "obras"}, sem repetições.`;
-      const ign = ok.map((o) => o.fonte)
+      const ign = (p.doi ? [] : ok.map((o) => o.fonte))
         .map((f) => { const x = filtrosIgnorados({ ...p, fonte: f }); return x.length ? `no ${NOMES_FONTE[f]}, ${x.join(", ")}` : ""; })
         .filter(Boolean);
       if (ign.length) msg += ` Filtros ignorados: ${ign.join("; ")}.`;
+      if (notaPlano) msg += " " + notaPlano;
       if (avisoFalhas) msg += " " + avisoFalhas;
       mostrarMensagem(msg, falhas.length ? "alerta" : "");
       desenharResultados(mescla);
@@ -1400,8 +1721,8 @@ if (typeof document !== "undefined") {
       if (!fontesMarcadas().length) ev.target.checked = true; // pelo menos uma fonte
       atualizarFonte();
     });
-    form.addEventListener("input", () => { atualizarOutrasBases(); atualizarSeloFiltros(); });
-    form.addEventListener("change", atualizarSeloFiltros);
+    form.addEventListener("input", () => { atualizarOutrasBases(); atualizarSeloFiltros(); atualizarCamposDependentes(); });
+    form.addEventListener("change", () => { atualizarSeloFiltros(); atualizarCamposDependentes(); });
     window.addEventListener("popstate", () => {
       const p = lerDaUrl(location.search);
       escreverFormulario(p);
@@ -1413,6 +1734,7 @@ if (typeof document !== "undefined") {
 
     const inicial = lerDaUrl(location.search);
     escreverFormulario(inicial);
+    atualizarCamposDependentes();
     painelFiltros.open = contarFiltros(inicial) > 0; // abre sozinho se a URL já traz filtros
     atualizarSeloFiltros();
     atualizarOutrasBases();
