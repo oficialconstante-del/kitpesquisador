@@ -14,7 +14,7 @@ scripts:
       data-openalex="{{ site.buscador.openalexBase }}" data-crossref="{{ site.buscador.crossrefBase }}">
   <label for="q" class="so-leitor-de-tela">Termos de busca</label>
   <div class="linha-busca">
-    <input id="q" name="q" type="search" placeholder="Ex.: historiografia do Brasil Império, filosofia da ciência, Popper" maxlength="300" required>
+    <input id="q" name="q" type="search" placeholder="Ex.: historiografia do Brasil Império, filosofia da ciência, Popper" maxlength="300">
     <button class="botao" type="submit">Buscar</button>
   </div>
 
@@ -25,6 +25,12 @@ scripts:
       <div id="fontes" class="marcadores"></div>
     </fieldset>
     <div class="grade-filtros">
+      <div><label for="aut">Autor</label><input id="aut" type="text" maxlength="200" placeholder="Ex.: Carlo Ginzburg"></div>
+      <div><label for="tit">Palavras do título</label><input id="tit" type="text" maxlength="200" placeholder="Ex.: microhistória"></div>
+      <div><label for="pub">Publicação</label><input id="pub" type="text" maxlength="200" placeholder="Periódico ou editora"></div>
+      <div><label for="issn">ISSN</label><input id="issn" type="text" inputmode="numeric" maxlength="9" placeholder="0000-0000"></div>
+      <div><label for="kw">Palavras-chave</label><input id="kw" type="text" maxlength="200" placeholder="Ex.: história global"></div>
+      <div><label for="n">Máximo de resultados</label><select id="n"></select></div>
       <div><label for="campo">Buscar em</label><select id="campo"></select></div>
       <div><label for="de">Ano (de)</label><input id="de" type="number" inputmode="numeric" min="1000" max="2100" placeholder="Ex.: 2010"></div>
       <div><label for="ate">Ano (até)</label><input id="ate" type="number" inputmode="numeric" min="1000" max="2100" placeholder="Ex.: 2025"></div>
@@ -50,6 +56,15 @@ scripts:
 <noscript><p class="mensagem alerta">O buscador precisa de JavaScript. Ative-o no navegador para pesquisar.</p></noscript>
 
 <div id="status" class="mensagem" role="status" aria-live="polite" hidden></div>
+<section id="metricas" class="cartao metricas" aria-labelledby="titulo-metricas" hidden>
+  <div class="metricas-topo">
+    <h2 id="titulo-metricas">Métricas de citação</h2>
+    <button type="button" id="metricas-copiar" class="botao botao-secundario botao-pequeno">Copiar métricas</button>
+  </div>
+  <p id="metricas-escopo" class="metricas-escopo"></p>
+  <dl id="metricas-grade" class="metricas-grade"></dl>
+  <p id="metricas-nota" class="aviso"></p>
+</section>
 <div id="lote" class="barra-lote" role="group" aria-label="Exportar resultados selecionados" hidden>
   <label class="marcador"><input id="lote-todos" type="checkbox"> Selecionar todos desta página</label>
   <span id="lote-contagem" class="lote-contagem" aria-live="polite">Nenhum selecionado</span>
@@ -84,6 +99,8 @@ scripts:
     <li>Comece pela opção "Título e resumo", que é mais precisa. Se vierem poucos resultados, tente "Texto completo".</li>
     <li>Para literatura em português, filtre o idioma e experimente "Com autor em instituição brasileira".</li>
     <li>Em "Mais citados", resultados antigos tendem a aparecer primeiro, pois tiveram mais tempo para serem citados.</li>
+    <li>Em "Filtros avançados" há campos para <strong>autor</strong>, <strong>palavras do título</strong>, <strong>publicação</strong> (periódico ou editora), <strong>ISSN</strong> e <strong>palavras-chave</strong>; eles podem ser usados com ou sem o termo geral. Cada base aplica os que oferece e a página avisa quais foram ignorados.</li>
+    <li>Com "Máximo de resultados" em 50, 100 ou 200, a busca carrega várias páginas de uma vez (sem paginação) e o painel <strong>Métricas de citação</strong> mostra obras, citações, citações por ano, h-index, g-index e outras medidas dessas obras. Marque obras para calcular só as delas.</li>
   </ul>
 
   <h2>Limites e cuidados</h2>
