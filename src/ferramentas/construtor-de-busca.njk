@@ -1,0 +1,74 @@
+---
+layout: base.njk
+titulo: "Construtor de string de busca booleana para Scopus, Web of Science, PubMed e SciELO"
+descricao: "Digite sinônimos por conceito e gere a string de busca booleana (AND, OR, NOT) pronta para Scopus, Web of Science, PubMed, SciELO e Google Acadêmico, com filtro de anos. Grátis e sem cadastro."
+scripts:
+  - busca-booleana.js
+---
+<nav class="trilha" aria-label="Você está em"><a href="/">Início</a> › <a href="/ferramentas/">Ferramentas</a> › Construtor de busca</nav>
+
+<h1>Construtor de busca booleana</h1>
+<p class="texto">Escreva os <strong>sinônimos de cada conceito</strong> da sua pesquisa, um por linha. A ferramenta liga os sinônimos com <strong>OR</strong>, os conceitos com <strong>AND</strong> e os termos a excluir com <strong>NOT</strong>, e entrega a consulta na sintaxe de cada base. <strong>Nada do que você digita sai do seu navegador.</strong></p>
+
+<form id="b-form" class="ferramenta cartao" aria-label="Termos da busca" autocomplete="off" onsubmit="return false">
+  <h2>1. Conceitos e sinônimos</h2>
+  <p class="fi-dica">Exemplo: o conceito 1 pode ser "historiografia", "história da historiografia"; o conceito 2, "Brasil", "Império". Termos com mais de uma palavra entram entre aspas automaticamente. Para variações da palavra, use o curinga: <code>histor*</code>.</p>
+
+  <div id="b-conceitos" class="conceitos"></div>
+
+  <div class="linha-controles">
+    <button type="button" id="b-adicionar" class="botao botao-secundario">Adicionar conceito</button>
+    <button type="button" id="b-exemplo" class="botao botao-secundario">Preencher um exemplo</button>
+    <button type="button" id="b-limpar" class="botao botao-secundario">Limpar</button>
+  </div>
+
+  <div class="grade-form">
+    <div class="f-largo">
+      <label for="b-excluir">Termos a excluir (opcional, um por linha)</label>
+      <textarea id="b-excluir" class="curta" rows="2" placeholder="Palavras que você não quer nos resultados"></textarea>
+    </div>
+    <div class="f-largo">
+      <label for="b-campo">Procurar em</label>
+      <select id="b-campo">
+        <option value="TAK">Título, resumo e palavras-chave</option>
+        <option value="TIAB">Título e resumo</option>
+        <option value="TI">Somente o título</option>
+        <option value="ALL">Todos os campos / texto completo</option>
+      </select>
+    </div>
+    <div>
+      <label for="b-de">Ano (de)</label>
+      <input id="b-de" type="text" inputmode="numeric" maxlength="4" placeholder="Ex.: 2010">
+    </div>
+    <div>
+      <label for="b-ate">Ano (até)</label>
+      <input id="b-ate" type="text" inputmode="numeric" maxlength="4" placeholder="Ex.: 2025">
+    </div>
+  </div>
+</form>
+
+<section class="ferramenta" aria-label="Consultas geradas">
+  <h2>2. Consultas prontas</h2>
+  <p id="b-vazio" class="aviso">Preencha ao menos um conceito para ver as consultas.</p>
+  <ul id="b-avisos" class="aviso lista-avisos" hidden></ul>
+  <div id="b-saida" class="grade-busca"></div>
+</section>
+
+<div class="texto">
+  <h2>Como montar uma boa busca</h2>
+  <ul>
+    <li><strong>Um conceito por bloco.</strong> Cada bloco reúne sinônimos, termos em outros idiomas e variações. Quanto mais sinônimos, mais resultados (OR); quanto mais conceitos, menos (AND).</li>
+    <li><strong>Pense nos idiomas.</strong> Para literatura internacional, inclua os termos em inglês no mesmo bloco, como "historiography" ao lado de "historiografia".</li>
+    <li><strong>Curingas.</strong> O asterisco substitui o final da palavra (<code>histor*</code> acha história, historiografia, historical). Não funciona dentro de aspas.</li>
+    <li><strong>Teste e ajuste.</strong> Se vierem resultados demais, restrinja o campo ao título; se vierem de menos, amplie para todos os campos ou acrescente sinônimos.</li>
+  </ul>
+
+  <h2>Limites e cuidados</h2>
+  <ul>
+    <li><strong>As sintaxes mudam.</strong> As bases alteram os operadores de tempos em tempos. Confira a consulta na ajuda da própria base antes de usá-la em uma revisão sistemática.</li>
+    <li><strong>Scopus e Web of Science</strong> exigem acesso institucional (como o Portal de Periódicos da Capes), por isso não há botão para abrir a busca.</li>
+    <li><strong>Google Acadêmico</strong> não tem campos nem operadores completos; a consulta gerada é uma aproximação.</li>
+    <li><strong>Registre a sua estratégia.</strong> Em revisões sistemáticas, anote a consulta exata, a base e a data da busca.</li>
+    <li>Para pesquisar direto, use o <a href="/">buscador acadêmico</a>.</li>
+  </ul>
+</div>
