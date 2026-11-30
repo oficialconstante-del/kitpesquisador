@@ -273,4 +273,30 @@ teste("campos específicos viram cláusulas por fonte", () => {
   assert.ok(dec(url("zenodo", c)).includes("journal.title:"));
 });
 
+teste("filtros novos por fonte: ORCID, instituição, fomento, citações, licença, OR e revisão", () => {
+  const c = { q: "", orcid: "0000-0002-1825-0097", inst: "Blumenau", fomento: "CAPES" };
+  assert.ok(dec(url("hal", c)).includes("authORCIDIdExt_s:\"0000-0002-1825-0097\""));
+  assert.ok(dec(url("hal", c)).includes("structName_t:\"Blumenau\"") && dec(url("hal", c)).includes("funding_t:\"CAPES\""));
+  assert.ok(dec(url("hal", { q: "x", lic: "cc-by", oa: true })).includes("licence_s:*creativecommons.org/licenses/by/*"));
+  assert.ok(dec(url("europepmc", c)).includes('AUTHORID:"0000-0002-1825-0097"') && dec(url("europepmc", c)).includes('GRANT_AGENCY:"CAPES"') && dec(url("europepmc", c)).includes('AFF:"Blumenau"'));
+  const e = dec(url("europepmc", { q: "malaria", mincit: "10", retr: true, rev: true, excluir: "criancas, vacina nova" }));
+  assert.ok(e.includes("CITED:[10 TO *]") && e.includes('NOT PUB_TYPE:"Retracted Publication"') && e.includes("NOT SRC:PPR") && e.includes('NOT (criancas OR "vacina nova")'));
+  const d = dec(url("datacite", { q: "x", mincit: "5", orcid: "0000-0002-1825-0097" }));
+  assert.ok(d.includes("citationCount:[5 TO *]") && d.includes("creators.nameIdentifiers.nameIdentifier:*0000-0002-1825-0097"));
+  assert.ok(dec(url("zenodo", { q: "x", oa: true, lic: "cc-by-sa" })).includes("metadata.rights.id:cc-by-sa-*"));
+  assert.ok(dec(url("zenodo", { q: "", inst: "Harvard", orcid: "0000-0002-1825-0097" })).includes("creators.affiliation:\"Harvard\""));
+  assert.ok(url("openaire", { q: "x", orcid: "0000-0002-1825-0097", rev: true, inst: "https://ror.org/036rp1748" }).includes("authorId=0000-0002-1825-0097"));
+  assert.ok(dec(url("openaire", { q: "x", rev: true, inst: "https://ror.org/036rp1748" })).includes("rorId=https://ror.org/036rp1748"));
+  assert.ok(url("openaire", { q: "x", rev: true }).includes("isPeerReviewed=true"));
+  // palavras-chave: AND, OR e termo único
+  assert.ok(dec(url("doaj", { q: "", kw: "arte, sociedade", kwop: "OR" })).includes("(bibjson.keywords:arte OR bibjson.keywords:sociedade)"));
+  assert.ok(dec(url("hal", { q: "", kw: "arte, sociedade" })).includes("(keyword_t:arte AND keyword_t:sociedade)"));
+  assert.ok(dec(url("zenodo", { q: "", kw: "história global" })).includes("keywords:(história AND global)"));
+  assert.ok(dec(url("bdtd", { q: "", kw: "arte, sociedade", kwop: "OR" })).includes("lookfor0[]=arte OR sociedade"));
+  // o que cada base ignora
+  assert.deepEqual(F("bdtd").ignorados(P({ orcid: "0000-0002-1825-0097", lic: "cc-by" })), ["ORCID", "licença"]);
+  assert.deepEqual(F("openaire").ignorados(P({ inst: "Blumenau", kw: "a, b", kwop: "OR", fomento: "X" })), ["instituição (só ROR)", "agência de fomento", "palavras-chave (OR)"]);
+  assert.deepEqual(F("hal").ignorados(P({ inst: "https://ror.org/036rp1748" })), ["instituição (ROR)"]);
+});
+
 console.log(`\n${ok} testes de fontes extras passaram.`);
