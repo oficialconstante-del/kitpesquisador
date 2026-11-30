@@ -1324,6 +1324,7 @@ if (typeof document !== "undefined") {
     async function enriquecerPdf(rs) {
       if (!emailUnpaywall) return;
       const fila = rs.filter((r) => !r.pdf && r.doi);
+      const pidPdf = fila.length ? progIniciar("Verificando PDFs de acesso aberto…", fila.length) : 0;
       const trabalhar = async () => {
         while (fila.length) {
           const r = fila.shift();
@@ -1353,9 +1354,11 @@ if (typeof document !== "undefined") {
             const st = botoesStudio.get(r);
             if (st) { st.hidden = false; st.href = "/ferramentas-pdf/?pdf_url=" + encodeURIComponent(url); }
           }
+          progFeito(pidPdf);
         }
       };
       await Promise.all([trabalhar(), trabalhar(), trabalhar(), trabalhar()]);
+      if (pidPdf) progFim(pidPdf);
     }
 
     function botaoLista(r) {
@@ -1574,7 +1577,35 @@ if (typeof document !== "undefined") {
       }
     });
 
+    // Barra de progresso real: conta as requisições concluídas (páginas de cada base e, depois, as consultas de PDF aberto).
+    const barraProg = $("progresso"), barraRot = $("progresso-rotulo"), barraPct = $("progresso-pct"), barraTrilho = $("progresso-trilho"), barraEnche = $("progresso-barra");
+    let prog = { id: 0, feito: 0, total: 0 }, progTimer = 0;
+    function progDesenhar() {
+      const pct = prog.total ? Math.round((prog.feito / prog.total) * 100) : 0;
+      barraEnche.style.width = pct + "%";
+      barraPct.textContent = pct + "%";
+      barraTrilho.setAttribute("aria-valuenow", String(pct));
+      barraTrilho.setAttribute("aria-valuetext", `${pct}% (${prog.feito} de ${prog.total})`);
+    }
+    function progIniciar(rotulo, total) {
+      clearTimeout(progTimer);
+      prog = { id: prog.id + 1, feito: 0, total: Math.max(1, total) };
+      barraRot.textContent = rotulo;
+      barraProg.hidden = false;
+      progDesenhar();
+      return prog.id;
+    }
+    function progTotal(mais, id) { if (id != null && id !== prog.id) return; prog.total += mais; progDesenhar(); }
+    function progFeito(id) { if (id != null && id !== prog.id) return; prog.feito = Math.min(prog.feito + 1, prog.total); progDesenhar(); }
+    function progFim(id) {
+      if (id != null && id !== prog.id) return;
+      prog.feito = prog.total; progDesenhar();
+      clearTimeout(progTimer);
+      progTimer = setTimeout(() => { barraProg.hidden = true; }, 700);
+    }
+
     function mostrarMensagem(texto, tipo) {
+      if (!/^Buscando/.test(texto || "")) progFim();
       status.className = "mensagem" + (tipo ? " " + tipo : "");
       status.textContent = texto;
       status.hidden = !texto;
@@ -1640,6 +1671,7 @@ if (typeof document !== "undefined") {
       controle = new AbortController();
       const meu = controle;
       mostrarMensagem("Buscando…", "");
+      progIniciar("Buscando nas bases…", plano.fontes.length);
       const hoje = new Date().toISOString().slice(0, 10);
       let chave = "";
       try { chave = localStorage.getItem(CHAVE_LS) || ""; } catch (e) { /* ok */ }
@@ -1720,18 +1752,21 @@ if (typeof document !== "undefined") {
         base = { ...p, ...extra };
       }
       const paginas = Math.max(1, Math.ceil(Math.min(p.n, maxRegistros(fonte)) / POR_PAGINA));
-      const primeira = await consultarPagina(fonte, { ...base, pag: 1 }, ctl, hoje, chave, silencioso);
+      const pid = prog.id;
+      let primeira;
+      try { primeira = await consultarPagina(fonte, { ...base, pag: 1 }, ctl, hoje, chave, silencioso); } finally { progFeito(pid); }
       const alvo = Math.min(paginas, Math.ceil(primeira.total / POR_PAGINA));
       if (alvo <= 1) return primeira;
+      progTotal(alvo - 1, pid);
       const numeros = Array.from({ length: alvo - 1 }, (_, i) => i + 2);
       let extras = [];
       if (fonte === "semantic") {
         // O limite compartilhado do Semantic Scholar pede uma página por vez; se falhar, fica com o que veio.
         for (const n of numeros) {
-          try { extras.push(await consultarPagina(fonte, { ...base, pag: n }, ctl, hoje, chave, true)); } catch (e) { if (ctl.signal.aborted) throw e; break; }
+          try { extras.push(await consultarPagina(fonte, { ...base, pag: n }, ctl, hoje, chave, true)); progFeito(pid); } catch (e) { if (ctl.signal.aborted) throw e; break; }
         }
       } else {
-        const rs = await Promise.allSettled(numeros.map((n) => consultarPagina(fonte, { ...base, pag: n }, ctl, hoje, chave, true)));
+        const rs = await Promise.allSettled(numeros.map((n) => consultarPagina(fonte, { ...base, pag: n }, ctl, hoje, chave, true).finally(() => progFeito(pid))));
         if (ctl.signal.aborted) throw new DOMException("abortado", "AbortError");
         extras = rs.filter((x) => x.status === "fulfilled").map((x) => x.value);
       }
