@@ -1309,6 +1309,7 @@ if (typeof document !== "undefined") {
 
     // Botão "Abrir no Studio PDF": leva o PDF aberto para as ferramentas de PDF do site (editar, comprimir, OCR…).
     const botoesStudio = new Map();
+    let contadorAbnt = 0;
     function botaoStudio(r) {
       const a = el("a", "botao botao-secundario botao-pequeno botao-studio", "Abrir no Studio PDF");
       a.title = "Abrir este PDF nas ferramentas do Studio PDF";
@@ -1461,6 +1462,21 @@ if (typeof document !== "undefined") {
 
       const acoes = el("div", "acoes");
       acoes.appendChild(botaoCopiar("Copiar referência (ABNT, rascunho)", () => referenciaAbnt(r)));
+      const blocoAbnt = el("p", "ref-abnt");
+      blocoAbnt.hidden = true;
+      blocoAbnt.id = "ref-abnt-" + (++contadorAbnt);
+      const verAbnt = el("button", "botao botao-secundario botao-pequeno", "Exibir referência ABNT");
+      verAbnt.type = "button";
+      verAbnt.setAttribute("aria-expanded", "false");
+      verAbnt.setAttribute("aria-controls", blocoAbnt.id);
+      verAbnt.addEventListener("click", () => {
+        const abrir = blocoAbnt.hidden;
+        if (abrir && !blocoAbnt.textContent) blocoAbnt.textContent = referenciaAbnt(r);
+        blocoAbnt.hidden = !abrir;
+        verAbnt.setAttribute("aria-expanded", String(abrir));
+        verAbnt.textContent = abrir ? "Ocultar referência ABNT" : "Exibir referência ABNT";
+      });
+      acoes.appendChild(verAbnt);
       if (r.doi) acoes.appendChild(botaoCopiar("Copiar DOI", () => r.doi));
       acoes.appendChild(botaoLista(r));
       acoes.appendChild(botaoPdf(r));
@@ -1473,6 +1489,7 @@ if (typeof document !== "undefined") {
         acoes.appendChild(a);
       }
       li.appendChild(acoes);
+      li.appendChild(blocoAbnt);
       return li;
     }
 
