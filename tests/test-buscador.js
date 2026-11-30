@@ -220,8 +220,8 @@ teste("links para outras bases", () => {
   assert.equal(por["Google Acadêmico"], "https://scholar.google.com/scholar?hl=pt-BR&q=filosofia%20da%20ci%C3%AAncia&as_ylo=2000&as_yhi=2020&lr=lang_pt");
   assert.equal(por["PhilPapers"], "https://philpapers.org/s/filosofia%20da%20ci%C3%AAncia");
   assert.ok(por["SciELO"].includes("q=filosofia%20da%20ci%C3%AAncia"));
-  assert.ok(por["BDTD"].includes("lookfor=filosofia%20da%20ci%C3%AAncia"));
-  assert.equal(bases.length, 8);
+  assert.equal(por["BDTD"], undefined); // agora é fonte consultada direto
+  assert.equal(bases.length, 7);
   for (const b of bases) assert.ok(b.url.startsWith("https://"));
 });
 
