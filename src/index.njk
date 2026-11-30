@@ -20,25 +20,53 @@ scripts:
 
   <details class="filtros" id="filtros">
     <summary>Filtros avançados <span id="filtros-contagem" class="selo" hidden></span></summary>
-    <div class="grade-filtros">
-      <div class="c4"><label for="aut">Autor</label><input id="aut" type="text" maxlength="200" placeholder="Ex.: Carlo Ginzburg"></div>
-      <div class="c5"><label for="tit">Palavras do título</label><input id="tit" type="text" maxlength="200" placeholder="Ex.: microhistória"></div>
-      <div class="c3"><label for="kw">Palavras-chave</label><input id="kw" type="text" maxlength="200" placeholder="Ex.: história global"></div>
-      <div class="c5"><label for="pub">Publicação</label><input id="pub" type="text" maxlength="200" placeholder="Periódico ou editora"></div>
-      <div class="c3"><label for="issn">ISSN</label><input id="issn" type="text" inputmode="numeric" maxlength="9" placeholder="0000-0000"></div>
-      <div class="c2"><label for="de">Ano (de)</label><input id="de" type="number" inputmode="numeric" min="1000" max="2100" placeholder="2010"></div>
-      <div class="c2"><label for="ate">Ano (até)</label><input id="ate" type="number" inputmode="numeric" min="1000" max="2100" placeholder="2025"></div>
-      <div class="c3"><label for="tipo">Tipo</label><select id="tipo"></select></div>
-      <div class="c3"><label for="idioma">Idioma</label><select id="idioma"></select></div>
-      <div class="c3"><label for="area">Área</label><select id="area"></select></div>
-      <div class="c3"><label for="campo">Buscar em</label><select id="campo"></select></div>
-      <div class="c3"><label for="ord">Ordenar por</label><select id="ord"></select></div>
-      <div class="c3"><label for="n">Máximo de resultados</label><select id="n"></select></div>
-    </div>
-    <div class="marcadores">
-      <label class="marcador"><input id="oa" type="checkbox"> Somente acesso aberto</label>
-      <label class="marcador"><input id="br" type="checkbox"> Com autor em instituição brasileira</label>
-    </div>
+    <fieldset class="bloco-filtros">
+      <legend>Conteúdo e termos</legend>
+      <div class="grade-filtros">
+        <div class="c4"><label for="tit">Palavras do título</label><input id="tit" type="text" maxlength="200" placeholder="Ex.: microhistória"></div>
+        <div class="c8"><label for="kw">Palavras-chave</label>
+          <div class="linha-kw">
+            <input id="kw" type="text" maxlength="200" placeholder="Ex.: história global, historiografia (separe por vírgula)">
+            <select id="kwop" aria-label="Combinação das palavras-chave"><option value="AND">Todas (AND)</option><option value="OR">Qualquer uma (OR)</option></select>
+          </div>
+        </div>
+        <div class="c8"><label for="excluir">Excluir termos</label><input id="excluir" type="text" maxlength="300" placeholder="Ex.: biologia, entomologia"></div>
+        <div class="c4"><label for="campo">Buscar em</label><select id="campo"></select></div>
+      </div>
+    </fieldset>
+    <fieldset class="bloco-filtros">
+      <legend>Autoria e identificadores</legend>
+      <div class="grade-filtros">
+        <div class="c4"><label for="aut">Autor</label><input id="aut" type="text" maxlength="200" placeholder="Ex.: Carlo Ginzburg"></div>
+        <div class="c4"><label for="orcid">ORCID do autor</label><input id="orcid" type="text" inputmode="text" maxlength="19" autocomplete="off" placeholder="0000-0000-0000-000X"></div>
+        <div class="c4"><label for="inst">Instituição / ROR</label><input id="inst" type="text" maxlength="200" placeholder="Nome da instituição ou https://ror.org/…"></div>
+        <div class="c7"><label for="doi">DOI</label><input id="doi" type="text" maxlength="300" autocomplete="off" placeholder="10.1590/… ou link https://doi.org/…"></div>
+        <div class="c5"><label for="fomento">Agência de fomento</label><input id="fomento" type="text" maxlength="200" placeholder="Ex.: CAPES, CNPq, FAPESP"></div>
+      </div>
+    </fieldset>
+    <fieldset class="bloco-filtros">
+      <legend>Publicação, escopo e qualidade</legend>
+      <div class="grade-filtros">
+        <div class="c6"><label for="pub">Publicação</label><input id="pub" type="text" maxlength="200" placeholder="Periódico ou editora"></div>
+        <div class="c2"><label for="issn">ISSN</label><input id="issn" type="text" inputmode="numeric" maxlength="9" placeholder="0000-0000"></div>
+        <div class="c4"><label for="isbn">ISBN</label><input id="isbn" type="text" inputmode="numeric" maxlength="17" placeholder="10 ou 13 dígitos"></div>
+        <div class="c2"><label for="de">Ano (de)</label><input id="de" type="number" inputmode="numeric" min="1000" max="2100" placeholder="2010"></div>
+        <div class="c2"><label for="ate">Ano (até)</label><input id="ate" type="number" inputmode="numeric" min="1000" max="2100" placeholder="2025"></div>
+        <div class="c4"><label for="tipo">Tipo</label><select id="tipo"></select></div>
+        <div class="c4"><label for="idioma">Idioma</label><select id="idioma"></select></div>
+        <div class="c3"><label for="area">Área</label><select id="area"></select></div>
+        <div class="c3"><label for="mincit">Mínimo de citações</label><input id="mincit" type="number" inputmode="numeric" min="0" placeholder="Ex.: 10"></div>
+        <div class="c3"><label for="ord">Ordenar por</label><select id="ord"></select></div>
+        <div class="c3"><label for="n">Máximo de resultados</label><select id="n"></select></div>
+      </div>
+      <div class="marcadores">
+        <label class="marcador"><input id="oa" type="checkbox"> Somente acesso aberto</label>
+        <label class="marcador campo-licenca" id="campo-licenca" hidden>Licença <select id="lic" aria-label="Licença aberta"></select></label>
+        <label class="marcador"><input id="br" type="checkbox"> Com autor em instituição brasileira</label>
+        <label class="marcador"><input id="retr" type="checkbox" checked> Excluir obras retratadas</label>
+        <label class="marcador"><input id="rev" type="checkbox"> Somente revisadas por pares</label>
+      </div>
+    </fieldset>
     <fieldset class="fontes">
       <legend>Fontes dos resultados <span class="dica-fonte">(marque uma ou mais)</span></legend>
       <div id="fontes" class="marcadores"></div>
@@ -101,6 +129,8 @@ scripts:
     <li>Em "Mais citados", resultados antigos tendem a aparecer primeiro, pois tiveram mais tempo para serem citados.</li>
     <li>Em "Filtros avançados" há campos para <strong>autor</strong>, <strong>palavras do título</strong>, <strong>publicação</strong> (periódico ou editora), <strong>ISSN</strong> e <strong>palavras-chave</strong>; eles podem ser usados com ou sem o termo geral. Cada base aplica os que oferece e a página avisa quais foram ignorados.</li>
     <li>Com "Máximo de resultados" em 50, 100 ou 200, a busca carrega várias páginas de uma vez (sem paginação) e o painel <strong>Métricas de citação</strong> mostra obras, citações, citações por ano, h-index, g-index e outras medidas dessas obras. Marque obras para calcular só as delas.</li>
+    <li>Cole um <strong>DOI</strong> (puro ou em link) para localizar a obra direto no OpenAlex, no Crossref e no DataCite. <strong>ORCID</strong>, <strong>instituição (nome ou ROR)</strong>, <strong>agência de fomento</strong> e <strong>ISBN</strong> refinam a busca por autoria e edição; cada base aplica os filtros que oferece e a barra de status avisa os ignorados.</li>
+    <li><strong>Excluir termos</strong> descarta obras com essas palavras no título ou no resumo. <strong>Mínimo de citações</strong> pula as bases sem dados de citação (BDTD, DOAJ, HAL e Zenodo). "Excluir obras retratadas" vem marcado: a verificação vale para OpenAlex, Crossref e Europe PMC.</li>
   </ul>
 
   <h2>Limites e cuidados</h2>
