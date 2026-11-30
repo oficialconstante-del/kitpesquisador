@@ -1,17 +1,17 @@
 ---
 layout: base.njk
 titulo: ""
-descricao: "Buscador acadêmico gratuito: pesquise artigos, livros e teses em dez bases abertas (OpenAlex, Crossref, Semantic Scholar, BDTD, DOAJ, HAL, OpenAIRE, Europe PMC, DataCite e Zenodo), com filtros por ano, tipo, idioma, área e acesso aberto, e abra a mesma busca no Google Acadêmico, SciELO e outras bases."
+descricao: "Buscador acadêmico gratuito: pesquise artigos, livros e teses em treze bases abertas (OpenAlex, Crossref, Semantic Scholar, BDTD, Oasisbr, DOAJ, HAL, OpenAIRE, Europe PMC, DataCite, Zenodo, Open Library e Internet Archive), com filtros por ano, tipo, idioma, área e acesso aberto, e abra a mesma busca no Google Acadêmico, SciELO e outras bases."
 scripts:
   - referencias.js
   - fontes-extras.js
   - buscador.js
 ---
 <h1>Buscador acadêmico</h1>
-<p class="texto">Pesquise artigos, livros, capítulos e teses em milhões de registros de dez bases abertas — <strong>OpenAlex</strong>, <strong>Crossref</strong>, <strong>Semantic Scholar</strong>, <strong>BDTD</strong> (teses brasileiras), <strong>DOAJ</strong>, <strong>HAL</strong>, <strong>OpenAIRE</strong>, <strong>Europe PMC</strong> (com o PubMed), <strong>DataCite</strong> e <strong>Zenodo</strong> —, filtre por ano, idioma, área e acesso aberto, e copie a referência no formato ABNT ou selecione vários resultados e exporte tudo de uma vez em BibTeX, RIS (Zotero, Mendeley) ou lista ABNT. A mesma busca também pode ser aberta com um clique no Google Acadêmico, no SciELO e em outras bases.</p>
+<p class="texto">Pesquise artigos, livros, capítulos e teses em milhões de registros de treze bases abertas — <strong>OpenAlex</strong>, <strong>Crossref</strong>, <strong>Semantic Scholar</strong>, <strong>BDTD</strong> (teses brasileiras), <strong>Oasisbr</strong> (revistas e repositórios do Brasil), <strong>DOAJ</strong>, <strong>HAL</strong>, <strong>OpenAIRE</strong>, <strong>Europe PMC</strong> (com o PubMed), <strong>DataCite</strong>, <strong>Zenodo</strong>, <strong>Open Library</strong> (livros) e <strong>Internet Archive</strong> (acervo digitalizado) —, filtre por ano, idioma, área e acesso aberto, e copie a referência no formato ABNT ou selecione vários resultados e exporte tudo de uma vez em BibTeX, RIS (Zotero, Mendeley) ou lista ABNT. Quando há PDF de acesso aberto, o botão verde <strong>Baixar PDF</strong> aparece ao lado de "Adicionar à lista de referências". A mesma busca também pode ser aberta com um clique no Google Acadêmico, no SciELO, no Academia.edu e em outras bases.</p>
 
 <form id="busca" class="buscador cartao" role="search" autocomplete="off"
-      data-openalex="{{ site.buscador.openalexBase }}" data-crossref="{{ site.buscador.crossrefBase }}">
+      data-openalex="{{ site.buscador.openalexBase }}" data-crossref="{{ site.buscador.crossrefBase }}" data-email="{{ site.email }}">
   <label for="q" class="so-leitor-de-tela">Termos de busca</label>
   <div class="linha-busca">
     <input id="q" name="q" type="search" placeholder="Ex.: historiografia do Brasil Império, filosofia da ciência, Popper" maxlength="300">
