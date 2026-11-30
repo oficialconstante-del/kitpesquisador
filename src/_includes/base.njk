@@ -41,6 +41,17 @@
     {{ content | safe }}
   </main>
   {% include "rodape.njk" %}
+  <script>
+    /* Estatísticas sem cookies (GoatCounter). Conta só o caminho da página e nomes de ações,
+       nunca o que o visitante digita nem os termos de busca. Sem código configurado, nada é enviado. */
+    window.kpEvento = function (nome) {
+      try { if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({ path: nome, title: nome, event: true }); } catch (e) {}
+    };
+  </script>
+  {% if site.goatcounter %}
+  <script>window.goatcounter = { path: function () { return location.pathname; } };</script>
+  <script data-goatcounter="https://{{ site.goatcounter }}.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+  {% endif %}
   <script src="/js/tema.js?v={{ versao }}" defer></script>
   {% if scripts %}
     {% for s in scripts %}<script src="/js/{{ s }}?v={{ versao }}" defer></script>
