@@ -8,7 +8,7 @@ const N_OPCOES = [25, 50, 100, 200]; // máximo de resultados por busca; acima d
 const MAX_REGISTROS = 10000; // limite de paginação do OpenAlex e do Crossref
 const MAX_REGISTROS_S2 = 1000; // a busca por relevância do Semantic Scholar vai até offset + limit = 1000
 const SELECT_OPENALEX =
-  "id,doi,title,display_name,publication_year,type,language,cited_by_count,open_access,primary_location,authorships,biblio,abstract_inverted_index,is_retracted";
+  "id,doi,title,display_name,publication_year,type,language,cited_by_count,open_access,primary_location,authorships,biblio,abstract_inverted_index,is_retracted,best_oa_location";
 const SELECT_CROSSREF =
   "DOI,title,author,container-title,issued,type,volume,issue,page,URL,is-referenced-by-count,abstract,update-to,updated-by";
 const CAMPOS_S2 =
@@ -468,7 +468,7 @@ function chaveResultado(r) {
   return `t:${t}|${r.ano || ""}`;
 }
 
-const COMPLEMENTOS = ["urlAberta", "urlS2", "volume", "numero", "paginas", "fonte", "idioma", "tipo", "doi"];
+const COMPLEMENTOS = ["urlAberta", "pdf", "urlS2", "volume", "numero", "paginas", "fonte", "idioma", "tipo", "doi"];
 
 const chaveTitulo = (r) => {
   const t = String(r.titulo || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
@@ -612,6 +612,7 @@ function normalizarOpenAlex(w) {
     doi,
     url: urlSegura(loc.landing_page_url) || (doi ? `https://doi.org/${doi}` : urlSegura(w.id)),
     urlAberta: urlSegura(oa.oa_url) || urlSegura(loc.pdf_url),
+    pdf: urlSegura((w.best_oa_location || {}).pdf_url) || urlSegura(loc.pdf_url) || "",
     aberto: !!oa.is_oa,
     citacoes: w.cited_by_count || 0,
     retratado: !!w.is_retracted,
@@ -694,6 +695,7 @@ function normalizarSemantic(it) {
     url: doi ? `https://doi.org/${doi}` : paginaS2,
     urlS2: paginaS2,
     urlAberta: pdf || "",
+    pdf: pdf || "",
     aberto: !!(it.isOpenAccess || pdf),
     citacoes: it.citationCount || 0,
     resumo: limparJats(it.abstract),
@@ -766,13 +768,29 @@ function urlsOutrasBases(p) {
   if (p.de) scholar += `&as_ylo=${p.de}`;
   if (p.ate) scholar += `&as_yhi=${p.ate}`;
   if (p.idioma) scholar += `&lr=lang_${p.idioma}`;
+  // Bases sem API aberta que o navegador possa consultar: a busca abre no próprio site, já com o termo.
   return [
     { nome: "Google Acadêmico", url: scholar, nota: "aplica anos e idioma" },
     { nome: "SciELO", url: `https://search.scielo.org/?lang=pt&q=${q}`, nota: "periódicos ibero-americanos" },
+    { nome: "Redalyc", url: `https://www.redalyc.org/busquedaArticuloFiltros.oa?q=${q}`, nota: "revistas ibero-americanas" },
+    { nome: "Dialnet", url: `https://dialnet.unirioja.es/buscar/documentos?querysDismax.DOCUMENTAL_TODO=${q}`, nota: "humanidades e ciências sociais (Espanha e América Latina)" },
+    { nome: "Catálogo de Teses da CAPES", url: "https://catalogodeteses.capes.gov.br/catalogo-teses/#!/", nota: "sem busca por link: cole o termo na página" },
+    { nome: "Hemeroteca Digital Brasileira", url: "https://bndigital.bn.gov.br/hemeroteca-digital/", nota: "jornais e revistas históricos: cole o termo na página" },
     { nome: "PhilPapers", url: `https://philpapers.org/s/${q}`, nota: "filosofia" },
     { nome: "JSTOR", url: `https://www.jstor.org/action/doBasicSearch?Query=${q}`, nota: "parte do acervo exige acesso institucional" },
-    { nome: "Semantic Scholar", url: `https://www.semanticscholar.org/search?q=${q}`, nota: "" },
+    { nome: "Academia.edu", url: `https://www.academia.edu/search?q=${q}`, nota: "sem API pública; pode pedir login" },
+    { nome: "ISIDORE", url: `https://isidore.science/s?q=${q}`, nota: "humanidades e ciências sociais (França, Espanha, América Latina)" },
+    { nome: "Persée", url: `https://www.persee.fr/search?ta=article&q=${q}`, nota: "periódicos franceses" },
+    { nome: "OpenEdition", url: `https://search.openedition.org/index.php?q=${q}`, nota: "revistas e livros em humanidades" },
+    { nome: "arXiv", url: `https://arxiv.org/search/?searchtype=all&query=${q}`, nota: "lógica, matemática, computação e física" },
+    { nome: "DOAB", url: `https://directory.doabooks.org/search?query=${q}`, nota: "livros acadêmicos de acesso aberto" },
+    { nome: "OAPEN", url: `https://library.oapen.org/discover?query=${q}`, nota: "livros e capítulos de acesso aberto" },
+    { nome: "Google Livros", url: `https://www.google.com/search?tbm=bks&q=${q}`, nota: "livros e prévias" },
+    { nome: "Biblioteca do Congresso (EUA)", url: `https://www.loc.gov/search/?q=${q}`, nota: "fontes primárias, mapas e jornais" },
+    { nome: "CDLI", url: `https://cdli.mpiwg-berlin.mpg.de/search?simple-value=${q}`, nota: "tabletes cuneiformes (Assiriologia)" },
+    { nome: "BASE", url: `https://www.base-search.net/Search/Results?lookfor=${q}`, nota: "mais de 400 milhões de documentos" },
     { nome: "CORE", url: `https://core.ac.uk/search?q=${q}`, nota: "repositórios de acesso aberto" },
+    { nome: "Semantic Scholar", url: `https://www.semanticscholar.org/search?q=${q}`, nota: "" },
     { nome: "Internet Archive Scholar", url: `https://scholar.archive.org/search?q=${q}`, nota: "" },
   ];
 }
@@ -850,7 +868,7 @@ function adicionarRef(lista, ref) {
 /* ---------- métricas de citação ---------- */
 
 // Bases que não informam citações: as obras vindas só delas contam como 0 nas métricas.
-const SEM_CITACAO = ["bdtd", "doaj", "hal", "zenodo"];
+const SEM_CITACAO = ["bdtd", "doaj", "hal", "zenodo", "oasisbr", "openlibrary", "internetarchive"];
 
 const somar = (v) => v.reduce((a, b) => a + b, 0);
 
@@ -1046,6 +1064,7 @@ if (typeof document !== "undefined") {
     const baseCrossref = raiz.dataset.crossref || "https://api.crossref.org";
     const baseSemantic = raiz.dataset.semantic || "https://api.semanticscholar.org";
     const baseExtra = (f) => raiz.dataset[f] || KP.BASES[f];
+    const emailUnpaywall = raiz.dataset.email || "";
     const CHAVE_LS = "kp_openalex_key";
 
     const campos = {
@@ -1217,6 +1236,85 @@ if (typeof document !== "undefined") {
       return e;
     }
 
+    // Nome do arquivo baixado: título sem acentos + ano.
+    function nomePdf(r) {
+      const t = semAcentoBusca(r.titulo || "obra").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "obra";
+      return `${t}${r.ano ? "-" + r.ano : ""}.pdf`;
+    }
+
+    // Botão verde "Baixar PDF": baixa o arquivo pelo navegador; se o site de origem não permitir (CORS),
+    // abre o PDF em outra aba, onde o navegador o exibe ou baixa.
+    const botoesPdf = new Map();
+    function botaoPdf(r) {
+      const rotulo = "↓ Baixar PDF";
+      const b = el("button", "botao botao-pdf botao-pequeno", rotulo);
+      b.type = "button";
+      b.title = "Baixar o PDF desta obra";
+      b.hidden = !r.pdf;
+      botoesPdf.set(r, b);
+      b.addEventListener("click", async () => {
+        const url = r.pdf;
+        if (!url) return;
+        b.disabled = true;
+        b.textContent = "Baixando…";
+        let texto = "PDF baixado";
+        try {
+          const resp = await fetch(url, { credentials: "omit", referrerPolicy: "no-referrer" });
+          if (!resp.ok) throw new Error("http");
+          const blob = await resp.blob();
+          const ini = new TextDecoder("latin1").decode(await blob.slice(0, 5).arrayBuffer());
+          if (ini !== "%PDF-") throw new Error("nao-pdf"); // página HTML, não o arquivo
+          const href = URL.createObjectURL(new Blob([blob], { type: "application/pdf" }));
+          const a = document.createElement("a");
+          a.href = href; a.download = nomePdf(r);
+          document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(() => URL.revokeObjectURL(href), 15000);
+          if (window.kpEvento) window.kpEvento("busca-baixar-pdf");
+        } catch (e) {
+          window.open(url, "_blank", "noopener,noreferrer");
+          texto = "Aberto em outra aba";
+        }
+        b.textContent = texto;
+        setTimeout(() => { b.textContent = rotulo; b.disabled = false; }, 2500);
+      });
+      return b;
+    }
+
+    // Para obras com DOI e sem PDF conhecido, o Unpaywall indica a cópia legal de acesso aberto.
+    const cachePdf = new Map();
+    async function enriquecerPdf(rs) {
+      if (!emailUnpaywall) return;
+      const fila = rs.filter((r) => !r.pdf && r.doi);
+      const trabalhar = async () => {
+        while (fila.length) {
+          const r = fila.shift();
+          if (paginaAtual !== rs) return; // o visitante já mudou de página
+          const chave = String(r.doi).toLowerCase();
+          if (!cachePdf.has(chave)) {
+            let url = "";
+            try {
+              const resp = await fetch(`https://api.unpaywall.org/v2/${chave.split("/").map(enc).join("/")}?email=${enc(emailUnpaywall)}`);
+              if (resp.ok) {
+                const d = await resp.json();
+                const locs = [d.best_oa_location, ...(d.oa_locations || [])].filter(Boolean);
+                const achou = locs.find((l) => urlSegura(l.url_for_pdf));
+                url = achou ? urlSegura(achou.url_for_pdf) : "";
+                if (d.is_oa && !r.aberto) r.aberto = true;
+              }
+            } catch (e) { /* sem resposta: segue sem PDF */ }
+            cachePdf.set(chave, url);
+          }
+          const url = cachePdf.get(chave);
+          if (url && !r.pdf) {
+            r.pdf = url;
+            const b = botoesPdf.get(r);
+            if (b) b.hidden = false;
+          }
+        }
+      };
+      await Promise.all([trabalhar(), trabalhar(), trabalhar(), trabalhar()]);
+    }
+
     function botaoLista(r) {
       const rotulo = "Adicionar à lista de referências";
       const caixa = el("span", "acao-lista");
@@ -1319,6 +1417,7 @@ if (typeof document !== "undefined") {
       acoes.appendChild(botaoCopiar("Copiar referência (ABNT, rascunho)", () => referenciaAbnt(r)));
       if (r.doi) acoes.appendChild(botaoCopiar("Copiar DOI", () => r.doi));
       acoes.appendChild(botaoLista(r));
+      acoes.appendChild(botaoPdf(r));
       // Página da obra em cada base onde ela apareceu (o link do título já leva ao artigo).
       for (const l of r.links || (r.urlS2 ? [{ fonte: "semantic", url: r.urlS2 }] : [])) {
         const a = el("a", "botao botao-secundario botao-pequeno", `Ver no ${NOMES_FONTE[l.fonte]}`);
@@ -1334,6 +1433,7 @@ if (typeof document !== "undefined") {
       for (const r of rs) lista.appendChild(cartao(r));
       lote.hidden = !rs.length;
       atualizarLote();
+      enriquecerPdf(rs);
     }
 
     function atualizarMetricas() {
