@@ -20,7 +20,7 @@ const FONTES = [
 ];
 const NOMES_FONTE = Object.fromEntries(FONTES.map((f) => [f.valor, f.rotulo]));
 
-const TIPOS = [
+const TIPOS_BUSCA = [
   { valor: "", rotulo: "Qualquer tipo", openalex: "", crossref: "", s2: "" },
   { valor: "artigo", rotulo: "Artigo", openalex: "article", crossref: "journal-article", s2: "JournalArticle" },
   { valor: "livro", rotulo: "Livro", openalex: "book", crossref: "monograph", s2: "Book" },
@@ -146,7 +146,7 @@ function normalizarParametros(entrada) {
   p.de = anoValido(e.de);
   p.ate = anoValido(e.ate);
   if (p.de && p.ate && Number(p.de) > Number(p.ate)) [p.de, p.ate] = [p.ate, p.de];
-  p.tipo = dentro(TIPOS, e.tipo) ? e.tipo : "";
+  p.tipo = dentro(TIPOS_BUSCA, e.tipo) ? e.tipo : "";
   p.idioma = dentro(IDIOMAS, e.idioma) ? e.idioma : "";
   p.area = dentro(AREAS, e.area) ? e.area : "";
   p.oa = e.oa === true || e.oa === "1";
@@ -198,7 +198,7 @@ function urlOpenAlex(p, base, chave, hoje) {
   if (de && ate) filtros.push(`publication_year:${de}-${ate}`);
   else if (de) filtros.push(`publication_year:>${de - 1}`);
   else if (ate) filtros.push(`publication_year:<${ate + 1}`);
-  const tipo = TIPOS.find((t) => t.valor === p.tipo);
+  const tipo = TIPOS_BUSCA.find((t) => t.valor === p.tipo);
   if (tipo && tipo.openalex) filtros.push(`type:${tipo.openalex}`);
   if (p.idioma) filtros.push(`language:${p.idioma}`);
   if (p.oa) filtros.push("is_oa:true");
@@ -234,7 +234,7 @@ function urlCrossref(p, base, hoje) {
   if (p.de) filtros.push(`from-pub-date:${p.de}`);
   if (p.ate) filtros.push(`until-pub-date:${p.ate}`);
   else if (p.ord === "recentes" && hoje) filtros.push(`until-pub-date:${hoje}`);
-  const tipo = TIPOS.find((t) => t.valor === p.tipo);
+  const tipo = TIPOS_BUSCA.find((t) => t.valor === p.tipo);
   if (tipo && tipo.crossref) filtros.push(`type:${tipo.crossref}`);
   const partes = [`query=${enc(p.q)}`];
   if (filtros.length) partes.push(`filter=${filtros.join(",")}`);
@@ -254,7 +254,7 @@ function filtrosIgnoradosS2(p) {
   const lista = [];
   if (p.idioma) lista.push("idioma");
   if (p.br) lista.push("instituição no Brasil");
-  const tipo = TIPOS.find((t) => t.valor === p.tipo);
+  const tipo = TIPOS_BUSCA.find((t) => t.valor === p.tipo);
   if (tipo && tipo.valor && !tipo.s2) lista.push("tipo");
   if (p.area && !AREAS_S2[p.area]) lista.push("área");
   if (p.ord !== "relevancia") lista.push("ordenação");
@@ -284,30 +284,78 @@ function chaveResultado(r) {
   return `t:${t}|${r.ano || ""}`;
 }
 
-const COMPLEMENTOS = ["resumo", "urlAberta", "urlS2", "volume", "numero", "paginas", "fonte", "idioma", "tipo"];
+const COMPLEMENTOS = ["urlAberta", "urlS2", "volume", "numero", "paginas", "fonte", "idioma", "tipo", "doi"];
+
+const chaveTitulo = (r) => {
+  const t = String(r.titulo || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  return t && t !== "sem titulo" ? `${t}|${r.ano || ""}` : "";
+};
+
+// Escolhe o melhor valor de dois campos de texto: o preenchido e, se ambos existirem, o mais completo
+// quando um contém o outro (título sem subtítulo, resumo cortado).
+function maisCompleto(a, b) {
+  a = String(a || ""); b = String(b || "");
+  if (!a) return b;
+  if (!b) return a;
+  const norm = (x) => x.toLowerCase().replace(/\s+/g, " ").trim();
+  if (norm(b).startsWith(norm(a)) && b.length > a.length) return b;
+  return a;
+}
+
+// Soma de caracteres dos nomes: desempata listas de autores do mesmo tamanho (nome completo × inicial).
+const pesoAutores = (l) => (l || []).reduce((n, a) => n + String(a.nome || "").length, 0);
+
+// Acrescenta à obra `ja` o que `r` tem de melhor, sem perder os links de nenhuma base.
+function incorporar(ja, r, fonte) {
+  if (!ja.fontes.includes(fonte)) ja.fontes.push(fonte);
+  for (const l of linksDe(r, fonte)) if (!ja.links.some((x) => x.url === l.url)) ja.links.push(l);
+  for (const c of COMPLEMENTOS) if (!ja[c] && r[c]) ja[c] = r[c];
+  if (!ja.titulo || ja.titulo === "(sem título)") ja.titulo = r.titulo;
+  else ja.titulo = maisCompleto(ja.titulo, r.titulo);
+  if (!ja.ano && r.ano) ja.ano = r.ano;
+  ja.resumo = (String(r.resumo || "").length > String(ja.resumo || "").length) ? r.resumo : ja.resumo || "";
+  if (r.autores.length > ja.autores.length || (r.autores.length === ja.autores.length && pesoAutores(r.autores) > pesoAutores(ja.autores))) ja.autores = r.autores;
+  if (r.aberto) ja.aberto = true;
+  ja.citacoes = Math.max(ja.citacoes || 0, r.citacoes || 0);
+  // Prefere como link principal o do DOI, que é estável.
+  if (ja.doi && (!ja.url || !/doi\.org/.test(ja.url))) ja.url = `https://doi.org/${ja.doi}`;
+}
+
+// Página da obra no catálogo de cada base (OpenAlex e Semantic Scholar têm uma; o Crossref só o DOI).
+function linksDe(r, fonte) {
+  const url = fonte === "openalex" ? urlSegura(r.id) : fonte === "semantic" ? r.urlS2 : "";
+  return url ? [{ fonte, url }] : [];
+}
 
 // Junta as listas das fontes alternando as posições (1º de cada, 2º de cada…), para respeitar a
-// relevância de cada base, sem repetir obras. Campos vazios são completados pelas outras fontes.
+// relevância de cada base, sem repetir obras. A mesma obra (mesmo DOI; ou, se um dos registros não tem
+// DOI, mesmo título e ano) vira um só cartão com os metadados mais completos e os links de todas as bases.
 function mesclarResultados(listas, ord) {
-  const mapa = new Map();
+  const porDoi = new Map();
+  const porTitulo = new Map();
   const saida = [];
   const maior = Math.max(0, ...listas.map((l) => l.resultados.length));
   for (let i = 0; i < maior; i++) {
     for (const l of listas) {
       const r = l.resultados[i];
       if (!r) continue;
-      const k = chaveResultado(r);
-      const ja = mapa.get(k);
+      const kd = r.doi ? String(r.doi).toLowerCase() : "";
+      const kt = chaveTitulo(r);
+      let ja = kd ? porDoi.get(kd) : null;
+      if (!ja && kt) {
+        const cand = porTitulo.get(kt);
+        // Dois DOIs diferentes são obras diferentes (ex.: preprint e versão publicada).
+        if (cand && (!kd || !cand.doi)) ja = cand;
+      }
       if (!ja) {
-        const novo = { ...r, fontes: [l.fonte] };
-        mapa.set(k, novo);
+        const novo = { ...r, fontes: [l.fonte], links: linksDe(r, l.fonte) };
         saida.push(novo);
+        if (kd) porDoi.set(kd, novo);
+        if (kt && !porTitulo.has(kt)) porTitulo.set(kt, novo);
         continue;
       }
-      if (!ja.fontes.includes(l.fonte)) ja.fontes.push(l.fonte);
-      for (const c of COMPLEMENTOS) if (!ja[c] && r[c]) ja[c] = r[c];
-      if (r.aberto) ja.aberto = true;
-      if (!ja.autores.length && r.autores.length) ja.autores = r.autores;
+      incorporar(ja, r, l.fonte);
+      if (ja.doi) porDoi.set(String(ja.doi).toLowerCase(), ja);
     }
   }
   const ano = (r) => Number(r.ano) || 0;
@@ -325,7 +373,7 @@ function juntarNomes(l) {
 function urlSemantic(p, base) {
   const partes = [`query=${enc(p.q)}`];
   if (p.de || p.ate) partes.push(`year=${p.de || ""}-${p.ate || ""}`);
-  const tipo = TIPOS.find((t) => t.valor === p.tipo);
+  const tipo = TIPOS_BUSCA.find((t) => t.valor === p.tipo);
   if (tipo && tipo.s2) partes.push(`publicationTypes=${tipo.s2}`);
   if (AREAS_S2[p.area]) partes.push(`fieldsOfStudy=${enc(AREAS_S2[p.area])}`);
   if (p.oa) partes.push("openAccessPdf");
@@ -568,6 +616,24 @@ function resultadoParaRef(r) {
   return ref;
 }
 
+// Quantos filtros estão fora do valor padrão (para o selo do painel "Filtros avançados").
+function contarFiltros(p) {
+  const fs = (p.fontes && p.fontes.length ? p.fontes : [p.fonte || PADRAO.fonte]).slice().sort().join(",");
+  let n = 0;
+  for (const k of ["de", "ate", "tipo", "idioma", "area"]) if (p[k]) n++;
+  if (p.oa) n++;
+  if (p.br) n++;
+  if (p.campo && p.campo !== PADRAO.campo) n++;
+  if (p.ord && p.ord !== PADRAO.ord) n++;
+  if (fs !== PADRAO.fontes.slice().sort().join(",")) n++;
+  return n;
+}
+
+// Lista ABNT (rascunho) em ordem alfabética, uma referência por parágrafo.
+function listaAbntResultados(resultados) {
+  return resultados.map((r) => referenciaAbnt(r)).sort((a, b) => a.localeCompare(b, "pt-BR", { sensitivity: "base" })).join("\n\n") + "\n";
+}
+
 const normalizaChave = (t) => String(t || "").toLowerCase().replace(/\s+/g, " ").trim();
 
 // Acrescenta `ref` à lista, sem duplicar (mesmo DOI ou mesmo título e ano).
@@ -582,12 +648,12 @@ function adicionarRef(lista, ref) {
 
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
-    POR_PAGINA, MAX_REGISTROS, PADRAO, TIPOS, AREAS, IDIOMAS, ORDENS,
+    POR_PAGINA, MAX_REGISTROS, PADRAO, TIPOS: TIPOS_BUSCA, AREAS, IDIOMAS, ORDENS,
     normalizarParametros, lerDaUrl, paraUrl, urlOpenAlex, urlCrossref, filtrosIgnoradosCrossref,
     urlSemantic, filtrosIgnoradosS2, filtrosIgnorados, maxRegistros, normalizarSemantic, AREAS_S2, MAX_REGISTROS_S2,
     maxRegistrosFontes, chaveResultado, mesclarResultados, juntarNomes, NOMES_FONTE, FONTES,
     reconstruirResumo, limparJats, normalizarOpenAlex, normalizarCrossref,
-    formatarNomeAbnt, ajustarCaixaTitulo, referenciaAbnt, resultadoParaRef, adicionarRef, urlsOutrasBases, urlSegura, limparDoi,
+    formatarNomeAbnt, ajustarCaixaTitulo, referenciaAbnt, listaAbntResultados, contarFiltros, resultadoParaRef, adicionarRef, urlsOutrasBases, urlSegura, limparDoi,
   };
 }
 
@@ -616,6 +682,12 @@ if (typeof document !== "undefined") {
     const nota = $("nota-fonte");
     const outras = $("outras-bases");
     const chaveInput = $("chave");
+    const painelFiltros = $("filtros");
+    const seloFiltros = $("filtros-contagem");
+    const blocoOutras = $("bloco-outras");
+    const lote = $("lote");
+    const selecionados = new Map(); // obras marcadas, mantidas entre páginas e buscas
+    let paginaAtual = [];
 
     function preencher(select, itens) {
       select.textContent = "";
@@ -642,7 +714,7 @@ if (typeof document !== "undefined") {
     function marcarFontes(lista) {
       caixaFontes.querySelectorAll("input").forEach((i) => { i.checked = lista.includes(i.value); });
     }
-    preencher(campos.tipo, TIPOS);
+    preencher(campos.tipo, TIPOS_BUSCA);
     preencher(campos.idioma, IDIOMAS);
     preencher(campos.area, AREAS);
     preencher(campos.ord, ORDENS);
@@ -692,15 +764,17 @@ if (typeof document !== "undefined") {
       nota.textContent = partes.join(" ");
     }
 
+    function atualizarSeloFiltros() {
+      const n = contarFiltros(lerFormulario());
+      seloFiltros.hidden = !n;
+      seloFiltros.textContent = n === 1 ? "1 ativo" : `${n} ativos`;
+    }
+
     function atualizarOutrasBases() {
       const q = campos.q.value.trim();
       outras.textContent = "";
-      if (!q) {
-        const li = document.createElement("li");
-        li.textContent = "Digite um termo de busca para gerar os links.";
-        outras.appendChild(li);
-        return;
-      }
+      blocoOutras.hidden = !q; // sem termo, não há links a mostrar
+      if (!q) return;
       for (const b of urlsOutrasBases(lerFormulario())) {
         const li = document.createElement("li");
         const a = document.createElement("a");
@@ -770,6 +844,17 @@ if (typeof document !== "undefined") {
 
     function cartao(r) {
       const li = el("li", "resultado cartao");
+      const chaveSel = chaveResultado(r);
+      const sel = el("label", "selecionar");
+      const caixa = el("input");
+      caixa.type = "checkbox";
+      caixa.checked = selecionados.has(chaveSel);
+      caixa.addEventListener("change", () => {
+        if (caixa.checked) selecionados.set(chaveSel, r); else selecionados.delete(chaveSel);
+        atualizarLote();
+      });
+      sel.append(caixa, " Selecionar");
+      li.appendChild(sel);
       const h = el("h3");
       if (r.url) {
         const a = el("a", "", r.titulo);
@@ -809,14 +894,80 @@ if (typeof document !== "undefined") {
       acoes.appendChild(botaoCopiar("Copiar referência (ABNT, rascunho)", () => referenciaAbnt(r)));
       if (r.doi) acoes.appendChild(botaoCopiar("Copiar DOI", () => r.doi));
       acoes.appendChild(botaoLista(r));
-      if (r.urlS2) {
-        const a = el("a", "botao botao-secundario botao-pequeno", "Ver no Semantic Scholar");
-        a.href = r.urlS2; a.target = "_blank"; a.rel = "noopener noreferrer";
+      // Página da obra em cada base onde ela apareceu (o link do título já leva ao artigo).
+      for (const l of r.links || (r.urlS2 ? [{ fonte: "semantic", url: r.urlS2 }] : [])) {
+        const a = el("a", "botao botao-secundario botao-pequeno", `Ver no ${NOMES_FONTE[l.fonte]}`);
+        a.href = l.url; a.target = "_blank"; a.rel = "noopener noreferrer";
         acoes.appendChild(a);
       }
       li.appendChild(acoes);
       return li;
     }
+
+    function desenharResultados(rs) {
+      paginaAtual = rs;
+      for (const r of rs) lista.appendChild(cartao(r));
+      lote.hidden = !rs.length;
+      atualizarLote();
+    }
+
+    function atualizarLote() {
+      const n = selecionados.size;
+      $("lote-contagem").textContent = n === 0 ? "Nenhum selecionado" : n === 1 ? "1 selecionado" : `${nf.format(n)} selecionados`;
+      lote.querySelectorAll("[data-lote]").forEach((b) => { b.disabled = n === 0; });
+      const todos = $("lote-todos");
+      const marcadosNaPagina = paginaAtual.filter((r) => selecionados.has(chaveResultado(r))).length;
+      todos.checked = paginaAtual.length > 0 && marcadosNaPagina === paginaAtual.length;
+      todos.indeterminate = marcadosNaPagina > 0 && marcadosNaPagina < paginaAtual.length;
+    }
+
+    function baixar(nome, texto, mime) {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([texto], { type: mime + ";charset=utf-8" }));
+      a.download = nome;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    }
+
+    $("lote-todos").addEventListener("change", (ev) => {
+      for (const r of paginaAtual) {
+        if (ev.target.checked) selecionados.set(chaveResultado(r), r); else selecionados.delete(chaveResultado(r));
+      }
+      lista.querySelectorAll(".selecionar input").forEach((c) => { c.checked = ev.target.checked; });
+      atualizarLote();
+    });
+
+    lote.addEventListener("click", async (ev) => {
+      const b = ev.target.closest("[data-lote]");
+      if (!b || b.disabled) return;
+      const acao = b.dataset.lote;
+      const obras = Array.from(selecionados.values());
+      const rotulo = b.textContent;
+      const aviso = (t) => { b.textContent = t; setTimeout(() => (b.textContent = rotulo), 1800); };
+      if (acao === "limpar") {
+        selecionados.clear();
+        lista.querySelectorAll(".selecionar input").forEach((c) => { c.checked = false; });
+        atualizarLote();
+        return;
+      }
+      if (window.kpEvento) window.kpEvento("busca-lote-" + acao);
+      if (acao === "bib" || acao === "ris") {
+        const gerar = acao === "bib" ? window.bibtex : window.ris;
+        if (typeof gerar !== "function") { aviso("Indisponível"); return; }
+        const refs = obras.map(resultadoParaRef);
+        baixar(`referencias.${acao}`, gerar(refs), acao === "bib" ? "application/x-bibtex" : "application/x-research-info-systems");
+      } else if (acao === "abnt") {
+        baixar("referencias-abnt.txt", listaAbntResultados(obras), "text/plain");
+      } else if (acao === "copiar") {
+        try { await navigator.clipboard.writeText(listaAbntResultados(obras)); aviso("Copiado!"); } catch (e) { aviso("Não foi possível copiar"); }
+      } else if (acao === "lista") {
+        let atual = [];
+        try { const lido = JSON.parse(localStorage.getItem(CHAVE_REFS) || "[]"); if (Array.isArray(lido)) atual = lido; } catch (e) { /* recomeça */ }
+        let novos = 0;
+        for (const r of obras) { const x = adicionarRef(atual, resultadoParaRef(r)); atual = x.lista; if (x.novo) novos++; }
+        try { localStorage.setItem(CHAVE_REFS, JSON.stringify(atual)); aviso(`${novos} adicionada${novos === 1 ? "" : "s"}`); } catch (e) { aviso("Não foi possível salvar"); }
+      }
+    });
 
     function mostrarMensagem(texto, tipo) {
       status.className = "mensagem" + (tipo ? " " + tipo : "");
@@ -868,6 +1019,8 @@ if (typeof document !== "undefined") {
       if (controle) controle.abort();
       lista.textContent = "";
       paginacao.textContent = "";
+      paginaAtual = [];
+      lote.hidden = true;
       if (!p.q) { mostrarMensagem(""); return; }
       if (window.kpEvento) window.kpEvento("busca-" + p.fontes.join("+"));
       controle = new AbortController();
@@ -889,7 +1042,7 @@ if (typeof document !== "undefined") {
         if (totalReal > total) msg += ` O ${NOMES_FONTE[p.fonte]} só permite navegar pelos ${nf.format(maxRegistros(p.fonte))} primeiros; refine a busca para ver outros.`;
         if (ignorados.length) msg += ` Filtros ignorados nesta fonte: ${ignorados.join(", ")}.`;
         mostrarMensagem(msg, "");
-        for (const r of resultados) lista.appendChild(cartao(r));
+        desenharResultados(resultados);
         desenharPaginacao(p, total);
       } catch (e) {
         if (e.name === "AbortError") return;
@@ -942,10 +1095,10 @@ if (typeof document !== "undefined") {
         return "O Semantic Scholar recusou a consulta agora: o limite gratuito é dividido entre todos os usuários da internet e estava esgotado (ou a conexão falhou). Espere alguns segundos e busque de novo, ou use outra fonte.";
       }
       if (fonte === "openalex" && e.status === 429 && e.temporario) {
-        return `O OpenAlex está limitando por alguns instantes as buscas feitas sem chave, por excesso de uso.${e.espera ? ` Tente de novo em cerca de ${e.espera} segundos,` : " Tente de novo em instantes,"} use outra fonte ou coloque uma chave gratuita do OpenAlex em "Opções avançadas".`;
+        return `O OpenAlex está limitando por alguns instantes as buscas feitas sem chave, por excesso de uso.${e.espera ? ` Tente de novo em cerca de ${e.espera} segundos,` : " Tente de novo em instantes,"} use outra fonte ou coloque uma chave gratuita do OpenAlex em "Chave de API do OpenAlex".`;
       }
       if (fonte === "openalex" && (e.status === 429 || e.status === 403)) {
-        return "O limite gratuito diário do OpenAlex para a sua rede foi atingido. Você pode tentar o Crossref, voltar amanhã ou colocar uma chave gratuita do OpenAlex em \"Opções avançadas\".";
+        return "O limite gratuito diário do OpenAlex para a sua rede foi atingido. Você pode tentar o Crossref, voltar amanhã ou colocar uma chave gratuita do OpenAlex em \"Chave de API do OpenAlex\".";
       }
       if (e.status) return `O ${NOMES_FONTE[fonte]} respondeu com erro (código ${e.status}). Tente novamente em instantes ou use outra fonte.`;
       return `Não foi possível consultar o ${NOMES_FONTE[fonte]} agora. Verifique sua conexão ou tente outra fonte.`;
@@ -981,7 +1134,7 @@ if (typeof document !== "undefined") {
       if (ign.length) msg += ` Filtros ignorados: ${ign.join("; ")}.`;
       if (avisoFalhas) msg += " " + avisoFalhas;
       mostrarMensagem(msg, falhas.length ? "alerta" : "");
-      for (const r of mescla) lista.appendChild(cartao(r));
+      desenharResultados(mescla);
       desenharPaginacao(p, Math.max(...ok.map((o) => o.total)));
     }
 
@@ -996,16 +1149,21 @@ if (typeof document !== "undefined") {
       if (!fontesMarcadas().length) ev.target.checked = true; // pelo menos uma fonte
       atualizarFonte();
     });
-    form.addEventListener("input", atualizarOutrasBases);
+    form.addEventListener("input", () => { atualizarOutrasBases(); atualizarSeloFiltros(); });
+    form.addEventListener("change", atualizarSeloFiltros);
     window.addEventListener("popstate", () => {
       const p = lerDaUrl(location.search);
       escreverFormulario(p);
+      if (contarFiltros(p) > 0) painelFiltros.open = true;
+      atualizarSeloFiltros();
       executar(p);
       atualizarOutrasBases();
     });
 
     const inicial = lerDaUrl(location.search);
     escreverFormulario(inicial);
+    painelFiltros.open = contarFiltros(inicial) > 0; // abre sozinho se a URL já traz filtros
+    atualizarSeloFiltros();
     atualizarOutrasBases();
     executar(inicial);
   });
