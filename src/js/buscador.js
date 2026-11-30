@@ -1,5 +1,5 @@
 /* Buscador acadêmico do Kit Pesquisador.
-   Consulta o OpenAlex, o Crossref e o Semantic Scholar direto do navegador do visitante (sem servidor próprio).
+   Consulta o OpenAlex, o Crossref, o Semantic Scholar e outras sete bases (fontes-extras.js) direto do navegador do visitante (sem servidor próprio).
    A lógica (montar URLs, normalizar respostas, formatar referências) é separada da interface
    para poder ser testada em Node (npm test). */
 
@@ -13,10 +13,14 @@ const SELECT_CROSSREF =
 const CAMPOS_S2 =
   "title,authors,year,venue,journal,externalIds,url,openAccessPdf,isOpenAccess,citationCount,abstract,publicationTypes";
 
+// Fontes adicionais (BDTD, DOAJ, HAL, OpenAIRE, Europe PMC, DataCite, Zenodo): ver fontes-extras.js.
+const KP = typeof module !== "undefined" && module.exports ? require("./fontes-extras.js") : window.KPFontes;
+
 const FONTES = [
   { valor: "openalex", rotulo: "OpenAlex", dica: "mais filtros" },
   { valor: "crossref", rotulo: "Crossref", dica: "registro de DOIs" },
   { valor: "semantic", rotulo: "Semantic Scholar", dica: "limite compartilhado" },
+  ...KP.FONTES_EXTRAS.map((f) => ({ valor: f.valor, rotulo: f.rotulo, dica: f.dica })),
 ];
 const NOMES_FONTE = Object.fromEntries(FONTES.map((f) => [f.valor, f.rotulo]));
 
@@ -264,10 +268,12 @@ function filtrosIgnoradosS2(p) {
 function filtrosIgnorados(p) {
   if (p.fonte === "crossref") return filtrosIgnoradosCrossref(p);
   if (p.fonte === "semantic") return filtrosIgnoradosS2(p);
+  if (KP.POR_VALOR[p.fonte]) return KP.POR_VALOR[p.fonte].ignorados(p);
   return [];
 }
 
 function maxRegistros(fonte) {
+  if (KP.POR_VALOR[fonte]) return KP.POR_VALOR[fonte].max;
   return fonte === "semantic" ? MAX_REGISTROS_S2 : MAX_REGISTROS;
 }
 
@@ -323,7 +329,7 @@ function incorporar(ja, r, fonte) {
 
 // Página da obra no catálogo de cada base (OpenAlex e Semantic Scholar têm uma; o Crossref só o DOI).
 function linksDe(r, fonte) {
-  const url = fonte === "openalex" ? urlSegura(r.id) : fonte === "semantic" ? r.urlS2 : "";
+  const url = fonte === "openalex" ? urlSegura(r.id) : fonte === "semantic" ? r.urlS2 : KP.POR_VALOR[fonte] ? r.urlPagina : "";
   return url ? [{ fonte, url }] : [];
 }
 
@@ -571,7 +577,6 @@ function urlsOutrasBases(p) {
   return [
     { nome: "Google Acadêmico", url: scholar, nota: "aplica anos e idioma" },
     { nome: "SciELO", url: `https://search.scielo.org/?lang=pt&q=${q}`, nota: "periódicos ibero-americanos" },
-    { nome: "BDTD", url: `https://bdtd.ibict.br/vufind/Search/Results?lookfor=${q}&type=AllFields`, nota: "teses e dissertações brasileiras" },
     { nome: "PhilPapers", url: `https://philpapers.org/s/${q}`, nota: "filosofia" },
     { nome: "JSTOR", url: `https://www.jstor.org/action/doBasicSearch?Query=${q}`, nota: "parte do acervo exige acesso institucional" },
     { nome: "Semantic Scholar", url: `https://www.semanticscholar.org/search?q=${q}`, nota: "" },
@@ -651,7 +656,7 @@ if (typeof module !== "undefined" && module.exports) {
     POR_PAGINA, MAX_REGISTROS, PADRAO, TIPOS: TIPOS_BUSCA, AREAS, IDIOMAS, ORDENS,
     normalizarParametros, lerDaUrl, paraUrl, urlOpenAlex, urlCrossref, filtrosIgnoradosCrossref,
     urlSemantic, filtrosIgnoradosS2, filtrosIgnorados, maxRegistros, normalizarSemantic, AREAS_S2, MAX_REGISTROS_S2,
-    maxRegistrosFontes, chaveResultado, mesclarResultados, juntarNomes, NOMES_FONTE, FONTES,
+    maxRegistrosFontes, KP, chaveResultado, mesclarResultados, juntarNomes, NOMES_FONTE, FONTES,
     reconstruirResumo, limparJats, normalizarOpenAlex, normalizarCrossref,
     formatarNomeAbnt, ajustarCaixaTitulo, referenciaAbnt, listaAbntResultados, contarFiltros, resultadoParaRef, adicionarRef, urlsOutrasBases, urlSegura, limparDoi,
   };
@@ -670,6 +675,7 @@ if (typeof document !== "undefined") {
     const baseOpenAlex = raiz.dataset.openalex || "https://api.openalex.org";
     const baseCrossref = raiz.dataset.crossref || "https://api.crossref.org";
     const baseSemantic = raiz.dataset.semantic || "https://api.semanticscholar.org";
+    const baseExtra = (f) => raiz.dataset[f] || KP.BASES[f];
     const CHAVE_LS = "kp_openalex_key";
 
     const campos = {
@@ -745,6 +751,7 @@ if (typeof document !== "undefined") {
 
     // Filtros que cada fonte aceita (ano e tipo valem para todas).
     const SUPORTE = { openalex: ["idioma", "area", "oa", "br", "campo", "ord"], crossref: ["ord"], semantic: ["area", "oa"] };
+    for (const f of KP.FONTES_EXTRAS) SUPORTE[f.valor] = f.suporte;
 
     function atualizarFonte() {
       const fs = fontesMarcadas();
@@ -754,6 +761,13 @@ if (typeof document !== "undefined") {
       }
       const textos = {
         crossref: "No Crossref não há filtro de idioma, área, acesso aberto nem instituição, e a busca é feita em todos os campos do registro. Use o OpenAlex para esses filtros.",
+        bdtd: "BDTD: só teses e dissertações brasileiras; sem filtro de área nem ordenação por citações.",
+        doaj: "DOAJ: só artigos de acesso aberto (até 1.000 resultados); idioma é o do periódico; sem filtro de área e de instituição; ordem sempre por relevância.",
+        hal: "HAL: arquivo aberto francês; sem filtro de área e de instituição, sem ordenação por citações; \"preprint\" não tem equivalente.",
+        openaire: "OpenAIRE: repositórios sobretudo europeus; sem filtro de área e de instituição; \"capítulo\" não tem equivalente; pode repetir obras de repositórios diferentes.",
+        europepmc: "Europe PMC: ciências da vida e saúde (inclui PubMed); só artigos e preprints; sem filtro de área e de instituição.",
+        datacite: "DataCite: DOIs de repositórios (teses, livros, dados), nem sempre revisados; sem filtro de área, acesso aberto e instituição.",
+        zenodo: "Zenodo: repositório aberto do CERN, inclui trabalhos não publicados em periódicos; sem filtro de idioma, área e instituição, nem ordenação por citações.",
         semantic: "No Semantic Scholar os resultados vêm sempre por relevância, sem filtro de idioma nem de instituição, e a paginação vai até 1.000 resultados. A área usa as categorias dele (nem todas têm equivalente). O limite gratuito é dividido entre todos os usuários da internet: se a busca falhar, espere alguns segundos e tente de novo.",
       };
       const partes = fs.map((f) => textos[f]).filter(Boolean);
@@ -1056,6 +1070,19 @@ if (typeof document !== "undefined") {
       if (fonte === "semantic") {
         const d = await buscarSemantic(urlSemantic(q, baseSemantic), ctl, silencioso);
         return { total: Math.min(d.total || 0, MAX_REGISTROS_S2), totalReal: d.total || 0, resultados: (d.data || []).map(normalizarSemantic) };
+      }
+      const extra = KP.POR_VALOR[fonte];
+      if (extra) {
+        const urlE = extra.url(q, baseExtra(fonte));
+        if (!urlE) return { total: 0, totalReal: 0, resultados: [] };
+        const re = await fetch(urlE, { signal: ctl.signal });
+        if (!re.ok) {
+          const e = new Error("http");
+          e.status = re.status;
+          throw e;
+        }
+        const { total, itens } = extra.extrair(await re.json());
+        return { total: Math.min(total, extra.max), totalReal: total, resultados: itens.map((i) => extra.normalizar(i)) };
       }
       const url = fonte === "crossref" ? urlCrossref(q, baseCrossref, hoje) : urlOpenAlex(q, baseOpenAlex, chave, hoje);
       let r;
