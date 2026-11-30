@@ -3,6 +3,13 @@ module.exports = function (eleventyConfig) {
   eleventyConfig.addPassthroughCopy("src/css");
   eleventyConfig.addPassthroughCopy("src/js");
   eleventyConfig.addPassthroughCopy({ "src/static": "/" }); // robots.txt, favicon, CNAME, ads.txt
+  // Bibliotecas das Ferramentas PDF, servidas pelo próprio site (instaladas pelo npm): pdf-lib edita PDFs, PDF.js desenha páginas.
+  eleventyConfig.addPassthroughCopy({
+    "node_modules/pdf-lib/dist/pdf-lib.min.js": "vendor/pdf-lib.min.js",
+    "node_modules/pdfjs-dist/build/pdf.min.mjs": "vendor/pdfjs/pdf.min.mjs",
+    "node_modules/pdfjs-dist/build/pdf.worker.min.mjs": "vendor/pdfjs/pdf.worker.min.mjs",
+    "node_modules/pdfjs-dist/standard_fonts": "vendor/pdfjs/standard_fonts",
+  });
 
   // Versão do build: vai como ?v= nos CSS e JS para o navegador não usar arquivos antigos do cache.
   eleventyConfig.addGlobalData("versao", Date.now().toString(36));
