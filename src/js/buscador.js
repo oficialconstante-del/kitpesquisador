@@ -1075,13 +1075,28 @@ if (typeof document !== "undefined") {
       if (extra) {
         const urlE = extra.url(q, baseExtra(fonte));
         if (!urlE) return { total: 0, totalReal: 0, resultados: [] };
-        const re = await fetch(urlE, { signal: ctl.signal });
-        if (!re.ok) {
-          const e = new Error("http");
-          e.status = re.status;
+        // Se a base demorar demais (o Europe PMC, com filtro de idioma, chega a 15 s), desiste em 30 s.
+        const limite = new AbortController();
+        const cancelar = () => limite.abort();
+        ctl.signal.addEventListener("abort", cancelar);
+        const timer = setTimeout(cancelar, 30000);
+        let dados;
+        try {
+          const re = await fetch(urlE, { signal: limite.signal });
+          if (!re.ok) {
+            const e = new Error("http");
+            e.status = re.status;
+            throw e;
+          }
+          dados = await re.json();
+        } catch (e) {
+          if (e.name === "AbortError" && !ctl.signal.aborted) throw new Error("tempo esgotado");
           throw e;
+        } finally {
+          clearTimeout(timer);
+          ctl.signal.removeEventListener("abort", cancelar);
         }
-        const { total, itens } = extra.extrair(await re.json());
+        const { total, itens } = extra.extrair(dados);
         return { total: Math.min(total, extra.max), totalReal: total, resultados: itens.map((i) => extra.normalizar(i)) };
       }
       const url = fonte === "crossref" ? urlCrossref(q, baseCrossref, hoje) : urlOpenAlex(q, baseOpenAlex, chave, hoje);
