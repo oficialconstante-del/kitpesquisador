@@ -887,11 +887,11 @@ html.est-aberto { overflow: hidden; }
 .est-voltar, .est-fechar { cursor: pointer; font: inherit; font-weight: 600; color: var(--cor-primaria); background: transparent; border: 1px solid transparent; border-radius: var(--raio-pequeno); padding: 0.4rem 0.7rem; }
 .est-voltar:hover, .est-fechar:hover { background: var(--cor-fundo-suave); border-color: var(--cor-borda); }
 .est-selo { font-size: 0.8rem; color: var(--cor-texto-suave); white-space: nowrap; }
-.est-corpo { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 22rem; }
+.est-corpo { flex: 1; min-height: 0; display: grid; grid-template-columns: 22rem minmax(0, 1fr); }
 .est-palco { position: relative; overflow: auto; padding: var(--espaco-3); display: flex; flex-direction: column; }
 .est-palco.arrastando { outline: 3px dashed var(--ac); outline-offset: -10px; background: color-mix(in srgb, var(--ac) 8%, transparent); }
 .est-palco.carregando { opacity: .6; pointer-events: none; }
-.est-lateral { display: flex; flex-direction: column; min-height: 0; background: var(--cor-superficie); border-left: 1px solid var(--cor-borda); }
+.est-lateral { display: flex; flex-direction: column; min-height: 0; background: var(--cor-superficie); border-right: 1px solid var(--cor-borda); order: -1; }
 .est-lat-tit { margin: 0; padding: var(--espaco-3); font-size: 0.8rem; letter-spacing: .08em; text-transform: uppercase; color: var(--cor-texto-suave); border-bottom: 1px solid var(--cor-borda); }
 .est-opcoes { flex: 1; overflow: auto; padding: var(--espaco-3); display: flex; flex-direction: column; gap: var(--espaco-3); }
 .est-rodape { flex: none; padding: var(--espaco-3); border-top: 1px solid var(--cor-borda); display: flex; flex-direction: column; gap: var(--espaco-2); background: var(--cor-superficie); }
@@ -1007,7 +1007,7 @@ html.est-aberto { overflow: hidden; }
 .est-pronto-ac { display: flex; flex-wrap: wrap; gap: var(--espaco-2); justify-content: center; }
 @media (max-width: 52rem) {
   .est-corpo { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; }
-  .est-lateral { border-left: 0; border-top: 1px solid var(--cor-borda); max-height: 52vh; }
+  .est-lateral { order: 0; border-right: 0; border-top: 1px solid var(--cor-borda); max-height: 52vh; }
   .est-lat-tit, .est-selo { display: none; }
   .est-topo h2 { font-size: 1rem; }
   .est-folha { height: auto; width: 100%; }
