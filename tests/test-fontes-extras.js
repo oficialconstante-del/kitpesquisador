@@ -13,10 +13,10 @@ const F = (v) => K.POR_VALOR[v];
 const url = (v, x) => F(v).url(P(x), K.BASES[v]);
 const dec = (u) => decodeURIComponent(u);
 
-teste("as sete fontes estão registradas e aparecem no buscador", () => {
-  assert.deepEqual(K.FONTES_EXTRAS.map((f) => f.valor), ["bdtd", "doaj", "hal", "openaire", "europepmc", "datacite", "zenodo"]);
+teste("as dez fontes extras estão registradas e aparecem no buscador", () => {
+  assert.deepEqual(K.FONTES_EXTRAS.map((f) => f.valor), ["bdtd", "doaj", "hal", "openaire", "europepmc", "datacite", "zenodo", "oasisbr", "openlibrary", "internetarchive"]);
   for (const f of K.FONTES_EXTRAS) assert.ok(B.NOMES_FONTE[f.valor], f.valor);
-  assert.equal(B.FONTES.length, 10);
+  assert.equal(B.FONTES.length, 13);
   assert.equal(B.maxRegistros("doaj"), 1000);
   assert.equal(B.maxRegistros("zenodo"), 10000);
 });
@@ -297,6 +297,39 @@ teste("filtros novos por fonte: ORCID, instituição, fomento, citações, licen
   assert.deepEqual(F("bdtd").ignorados(P({ orcid: "0000-0002-1825-0097", lic: "cc-by" })), ["ORCID", "licença"]);
   assert.deepEqual(F("openaire").ignorados(P({ inst: "Blumenau", kw: "a, b", kwop: "OR", fomento: "X" })), ["instituição (só ROR)", "agência de fomento", "palavras-chave (OR)"]);
   assert.deepEqual(F("hal").ignorados(P({ inst: "https://ror.org/036rp1748" })), ["instituição (ROR)"]);
+});
+
+
+teste("Oasisbr, Open Library e Internet Archive: URL, normalização e PDF", () => {
+  const p = (x) => P({ q: "escravidão", ...x });
+  const o = dec(url("oasisbr", p({ tipo: "tese", idioma: "pt", de: "1900", ate: "1950", ord: "recentes", aut: "Freyre", excluir: "x, y", pag: 2 })));
+  assert.ok(o.includes('lookfor=(escravidão) AND author:"Freyre" NOT (x OR y)'));
+  assert.ok(o.includes('filter[]=~format:"masterThesis"') && o.includes('filter[]=~format:"doctoralThesis"'));
+  assert.ok(o.includes('filter[]=language:"por"') && o.includes("filter[]=publishDate:[1900 TO 1950]") && o.includes("sort=year") && o.includes("page=2"));
+  const reg = F("oasisbr").normalizar({
+    id: "UFRJ-8_x", title: "Capitalismo & escravidão", authors: { primary: { "Silva, Ana; Universidade X": [] }, secondary: [] },
+    urls: [{ url: "https://revistas.usp.br/revhistoria/article/download/133172/130000" }], publicationDates: ["1975"], languages: ["por"], formats: ["article"], summary: ["Resumo."],
+    rawData: { identifier_str_mv: ["10.11606/issn.2316-9141.rh.1975.133172"], "dc.source.none.fl_str_mv": ["Revista de História; v. 52 n. 103 (1975); 679-686"] },
+  });
+  assert.equal(reg.doi, "10.11606/issn.2316-9141.rh.1975.133172");
+  assert.equal(reg.fonte, "Revista de História");
+  assert.equal(reg.idioma, "pt");
+  assert.equal(reg.tipo, "Artigo");
+  assert.equal(reg.autores[0].nome, "Ana Silva");
+  assert.equal(reg.pdf, "https://revistas.usp.br/revhistoria/article/download/133172/130000");
+  assert.equal(F("oasisbr").extrair({ resultCount: 5, records: [1] }).total, 5);
+  assert.equal(url("openlibrary", p({ tipo: "artigo" })), null);
+  const l = dec(url("openlibrary", p({ tit: "casa grande", idioma: "pt", oa: true, ord: "antigos" })));
+  assert.ok(l.includes("title:(casa AND grande)") && l.includes("language:por") && l.includes("has_fulltext:true") && l.includes("sort=old"));
+  const ia = dec(url("internetarchive", p({ idioma: "pt", de: "1800", ate: "1900" })));
+  assert.ok(ia.includes("mediatype:texts") && ia.includes("year:[1800 TO 1900]") && ia.includes("language:(por OR Portuguese)"));
+  const n = F("internetarchive").normalizar({ identifier: "abc", title: "Obra", creator: ["Prado, Eduardo"], year: "1895", language: "Portuguese" });
+  assert.equal(n.url, "https://archive.org/details/abc");
+  assert.equal(n.idioma, "pt");
+  assert.equal(n.autores[0].nome, "Eduardo Prado");
+  const ol = F("openlibrary").normalizar({ key: "/works/OL1W", title: "Casa-grande", author_name: ["Gilberto Freyre"], first_publish_year: 1936, language: ["ger", "por"], has_fulltext: true, ia: ["mastersslave"] });
+  assert.equal(ol.idioma, "de");
+  assert.equal(ol.urlAberta, "https://archive.org/details/mastersslave");
 });
 
 console.log(`\n${ok} testes de fontes extras passaram.`);
