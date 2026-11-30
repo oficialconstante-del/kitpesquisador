@@ -20,29 +20,29 @@ scripts:
 
   <details class="filtros" id="filtros">
     <summary>Filtros avançados <span id="filtros-contagem" class="selo" hidden></span></summary>
-    <fieldset class="fontes">
-      <legend>Fontes dos resultados <span class="dica-fonte">(marque uma ou mais)</span></legend>
-      <div id="fontes" class="marcadores"></div>
-    </fieldset>
     <div class="grade-filtros">
-      <div><label for="aut">Autor</label><input id="aut" type="text" maxlength="200" placeholder="Ex.: Carlo Ginzburg"></div>
-      <div><label for="tit">Palavras do título</label><input id="tit" type="text" maxlength="200" placeholder="Ex.: microhistória"></div>
-      <div><label for="pub">Publicação</label><input id="pub" type="text" maxlength="200" placeholder="Periódico ou editora"></div>
-      <div><label for="issn">ISSN</label><input id="issn" type="text" inputmode="numeric" maxlength="9" placeholder="0000-0000"></div>
-      <div><label for="kw">Palavras-chave</label><input id="kw" type="text" maxlength="200" placeholder="Ex.: história global"></div>
-      <div><label for="n">Máximo de resultados</label><select id="n"></select></div>
-      <div><label for="campo">Buscar em</label><select id="campo"></select></div>
-      <div><label for="de">Ano (de)</label><input id="de" type="number" inputmode="numeric" min="1000" max="2100" placeholder="Ex.: 2010"></div>
-      <div><label for="ate">Ano (até)</label><input id="ate" type="number" inputmode="numeric" min="1000" max="2100" placeholder="Ex.: 2025"></div>
-      <div><label for="tipo">Tipo</label><select id="tipo"></select></div>
-      <div><label for="idioma">Idioma</label><select id="idioma"></select></div>
-      <div><label for="area">Área</label><select id="area"></select></div>
-      <div><label for="ord">Ordenar por</label><select id="ord"></select></div>
+      <div class="c4"><label for="aut">Autor</label><input id="aut" type="text" maxlength="200" placeholder="Ex.: Carlo Ginzburg"></div>
+      <div class="c5"><label for="tit">Palavras do título</label><input id="tit" type="text" maxlength="200" placeholder="Ex.: microhistória"></div>
+      <div class="c3"><label for="kw">Palavras-chave</label><input id="kw" type="text" maxlength="200" placeholder="Ex.: história global"></div>
+      <div class="c5"><label for="pub">Publicação</label><input id="pub" type="text" maxlength="200" placeholder="Periódico ou editora"></div>
+      <div class="c3"><label for="issn">ISSN</label><input id="issn" type="text" inputmode="numeric" maxlength="9" placeholder="0000-0000"></div>
+      <div class="c2"><label for="de">Ano (de)</label><input id="de" type="number" inputmode="numeric" min="1000" max="2100" placeholder="2010"></div>
+      <div class="c2"><label for="ate">Ano (até)</label><input id="ate" type="number" inputmode="numeric" min="1000" max="2100" placeholder="2025"></div>
+      <div class="c3"><label for="tipo">Tipo</label><select id="tipo"></select></div>
+      <div class="c3"><label for="idioma">Idioma</label><select id="idioma"></select></div>
+      <div class="c3"><label for="area">Área</label><select id="area"></select></div>
+      <div class="c3"><label for="campo">Buscar em</label><select id="campo"></select></div>
+      <div class="c3"><label for="ord">Ordenar por</label><select id="ord"></select></div>
+      <div class="c3"><label for="n">Máximo de resultados</label><select id="n"></select></div>
     </div>
     <div class="marcadores">
       <label class="marcador"><input id="oa" type="checkbox"> Somente acesso aberto</label>
       <label class="marcador"><input id="br" type="checkbox"> Com autor em instituição brasileira</label>
     </div>
+    <fieldset class="fontes">
+      <legend>Fontes dos resultados <span class="dica-fonte">(marque uma ou mais)</span></legend>
+      <div id="fontes" class="marcadores"></div>
+    </fieldset>
     <p id="nota-fonte" class="aviso" hidden></p>
   </details>
 
