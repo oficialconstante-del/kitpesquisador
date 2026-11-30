@@ -480,6 +480,18 @@
     const a = document.createElement("a"); a.href = url; a.download = nome; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 30000);
   }
+  // Troca o nome do arquivo por um campo editável; Enter ou o botão confirmam e baixam, Esc cancela.
+  function renomear(li, s, btn) {
+    const nomeEl = $(".est-nome", li), ext = (s.nome.match(/\.[^.]+$/) || [""])[0];
+    if (btn.dataset.editando) return confirmar();
+    btn.dataset.editando = "1"; btn.textContent = "✓ Baixar com este nome";
+    const inp = el("input", "est-renomear"); inp.type = "text"; inp.maxLength = 90; inp.value = s.nome.slice(0, s.nome.length - ext.length); inp.setAttribute("aria-label", "Novo nome do arquivo");
+    const suf = el("span", "est-ext", ext), caixa = el("span", "est-nome est-nome-edit"); caixa.append(inp, suf); nomeEl.replaceWith(caixa);
+    inp.focus(); inp.select();
+    function limpo() { return inp.value.replace(/[\\/:*?"<>|\x00-\x1f]/g, "").trim().replace(/\.+$/, "") || s.nome.slice(0, s.nome.length - ext.length); }
+    function confirmar() { s.nome = limpo() + ext; baixar(s.nome, s.dados, s.mime); caixa.replaceWith(Object.assign(el("span", "est-nome", s.nome))); delete btn.dataset.editando; btn.textContent = "✎ Renomear e baixar"; }
+    inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); confirmar(); } else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); caixa.replaceWith(el("span", "est-nome", s.nome)); delete btn.dataset.editando; btn.textContent = "✎ Renomear e baixar"; } });
+  }
   function visualizar(dados, mime) { const url = URL.createObjectURL(new Blob([dados], { type: mime })); window.open(url, "_blank", "noopener"); setTimeout(() => URL.revokeObjectURL(url), 120000); }
 
   function mostrarResultado() {
@@ -491,6 +503,7 @@
       const li = el("li"); li.append(el("span", "est-nome", s.nome), el("span", "est-tam", N.formatarTamanho(s.dados.length)));
       const b = el("button", "est-baixar", "↓ Baixar"); b.type = "button"; b.addEventListener("click", () => baixar(s.nome, s.dados, s.mime));
       li.append(b);
+      const rn = el("button", "est-b est-b-sec", "✎ Renomear e baixar"); rn.type = "button"; rn.addEventListener("click", () => renomear(li, s, rn)); li.append(rn);
       if (s.mime === "application/pdf" || /^image\//.test(s.mime)) { const v = el("button", "est-b est-b-sec", "Visualizar"); v.type = "button"; v.addEventListener("click", () => visualizar(s.dados, s.mime)); li.append(v); }
       ul.appendChild(li);
     });
