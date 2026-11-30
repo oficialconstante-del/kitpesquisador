@@ -3,10 +3,11 @@ layout: base.njk
 titulo: ""
 descricao: "Buscador acadêmico gratuito: pesquise artigos, livros e teses no OpenAlex, no Crossref e no Semantic Scholar, com filtros por ano, tipo, idioma, área e acesso aberto, e abra a mesma busca no Google Acadêmico, SciELO e outras bases."
 scripts:
+  - referencias.js
   - buscador.js
 ---
 <h1>Buscador acadêmico</h1>
-<p class="texto">Pesquise artigos, livros, capítulos e teses em milhões de registros do <strong>OpenAlex</strong>, do <strong>Crossref</strong> e do <strong>Semantic Scholar</strong>, filtre por ano, idioma, área e acesso aberto, e copie a referência no formato ABNT. A mesma busca também pode ser aberta com um clique no Google Acadêmico, no SciELO e em outras bases.</p>
+<p class="texto">Pesquise artigos, livros, capítulos e teses em milhões de registros do <strong>OpenAlex</strong>, do <strong>Crossref</strong> e do <strong>Semantic Scholar</strong>, filtre por ano, idioma, área e acesso aberto, e copie a referência no formato ABNT ou selecione vários resultados e exporte tudo de uma vez em BibTeX, RIS (Zotero, Mendeley) ou lista ABNT. A mesma busca também pode ser aberta com um clique no Google Acadêmico, no SciELO e em outras bases.</p>
 
 <form id="busca" class="buscador cartao" role="search" autocomplete="off"
       data-openalex="{{ site.buscador.openalexBase }}" data-crossref="{{ site.buscador.crossrefBase }}">
@@ -16,8 +17,8 @@ scripts:
     <button class="botao" type="submit">Buscar</button>
   </div>
 
-  <details class="filtros" open>
-    <summary>Filtros</summary>
+  <details class="filtros" id="filtros">
+    <summary>Filtros avançados <span id="filtros-contagem" class="selo" hidden></span></summary>
     <fieldset class="fontes">
       <legend>Fontes dos resultados <span class="dica-fonte">(marque uma ou mais)</span></legend>
       <div id="fontes" class="marcadores"></div>
@@ -39,8 +40,8 @@ scripts:
   </details>
 
   <details class="filtros">
-    <summary>Opções avançadas</summary>
-    <label for="chave">Chave de API do OpenAlex (opcional)</label>
+    <summary>Chave de API do OpenAlex (opcional)</summary>
+    <label for="chave">Chave de API do OpenAlex</label>
     <input id="chave" type="password" autocomplete="off" placeholder="Cole aqui a sua chave gratuita">
     <p class="aviso">Sem chave, cada rede de internet divide um limite diário gratuito do OpenAlex. Com uma <a href="https://openalex.org/settings/api" rel="noopener noreferrer">chave gratuita</a>, o limite é maior e só seu. A chave fica salva apenas neste navegador e nunca passa por este site.</p>
   </details>
@@ -48,10 +49,22 @@ scripts:
 <noscript><p class="mensagem alerta">O buscador precisa de JavaScript. Ative-o no navegador para pesquisar.</p></noscript>
 
 <div id="status" class="mensagem" role="status" aria-live="polite" hidden></div>
+<div id="lote" class="barra-lote" role="group" aria-label="Exportar resultados selecionados" hidden>
+  <label class="marcador"><input id="lote-todos" type="checkbox"> Selecionar todos desta página</label>
+  <span id="lote-contagem" class="lote-contagem" aria-live="polite">Nenhum selecionado</span>
+  <div class="lote-botoes">
+    <button type="button" class="botao botao-secundario botao-pequeno" data-lote="bib" disabled>Baixar .bib</button>
+    <button type="button" class="botao botao-secundario botao-pequeno" data-lote="ris" disabled>Baixar .ris</button>
+    <button type="button" class="botao botao-secundario botao-pequeno" data-lote="abnt" disabled>Baixar ABNT (.txt)</button>
+    <button type="button" class="botao botao-secundario botao-pequeno" data-lote="copiar" disabled>Copiar ABNT</button>
+    <button type="button" class="botao botao-secundario botao-pequeno" data-lote="lista" disabled>Adicionar à lista</button>
+    <button type="button" class="botao botao-secundario botao-pequeno" data-lote="limpar" disabled>Limpar seleção</button>
+  </div>
+</div>
 <ol id="resultados" class="lista-resultados"></ol>
 <nav id="paginacao" class="paginacao" aria-label="Páginas de resultados"></nav>
 
-<section class="cartao outras-bases" aria-labelledby="titulo-outras">
+<section id="bloco-outras" class="cartao outras-bases" aria-labelledby="titulo-outras" hidden>
   <h2 id="titulo-outras">Abrir esta busca em outras bases</h2>
   <p>Estas bases não permitem consulta automática por outros sites. Os links abrem a busca nelas, em uma nova aba, com o seu termo (e, no Google Acadêmico, com os anos e o idioma escolhidos).</p>
   <ul id="outras-bases" class="lista-links"></ul>
@@ -76,7 +89,7 @@ scripts:
   <ul>
     <li><strong>Metadados incompletos.</strong> Nem todo registro tem resumo, idioma ou área corretos. As classificações do OpenAlex são feitas automaticamente e podem errar.</li>
     <li><strong>Referência ABNT é um rascunho.</strong> Ela é montada a partir dos dados da base. Confira nomes, títulos, páginas e a edição vigente da norma antes de usar em um trabalho.</li>
-    <li><strong>Limite de uso.</strong> O OpenAlex limita as consultas gratuitas por dia. Se o limite acabar, use o Crossref ou uma chave gratuita em "Opções avançadas". O Semantic Scholar tem um limite gratuito dividido entre todos os usuários da internet; nos horários de pico ele pode recusar consultas por alguns segundos.</li>
+    <li><strong>Limite de uso.</strong> O OpenAlex limita as consultas gratuitas por dia. Se o limite acabar, use o Crossref ou uma chave gratuita em "Chave de API do OpenAlex". O Semantic Scholar tem um limite gratuito dividido entre todos os usuários da internet; nos horários de pico ele pode recusar consultas por alguns segundos.</li>
     <li><strong>Máximo de resultados.</strong> O OpenAlex e o Crossref permitem navegar até os primeiros 10.000 resultados de cada busca; o Semantic Scholar, até 1.000. Use filtros para refinar.</li>
   </ul>
 
