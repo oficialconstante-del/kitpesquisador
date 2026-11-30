@@ -1280,6 +1280,22 @@ if (typeof document !== "undefined") {
       return b;
     }
 
+    // Botão "Visualizar": abre o PDF em outra aba para ler no navegador, sem baixar.
+    const botoesVer = new Map();
+    function botaoVer(r) {
+      const b = el("button", "botao botao-secundario botao-pequeno botao-ver", "Visualizar PDF");
+      b.type = "button";
+      b.title = "Abrir o PDF em outra aba, sem baixar";
+      b.hidden = !r.pdf;
+      botoesVer.set(r, b);
+      b.addEventListener("click", () => {
+        if (!r.pdf) return;
+        window.open(r.pdf, "_blank", "noopener,noreferrer");
+        if (window.kpEvento) window.kpEvento("busca-ver-pdf");
+      });
+      return b;
+    }
+
     // Para obras com DOI e sem PDF conhecido, o Unpaywall indica a cópia legal de acesso aberto.
     const cachePdf = new Map();
     async function enriquecerPdf(rs) {
@@ -1309,6 +1325,8 @@ if (typeof document !== "undefined") {
             r.pdf = url;
             const b = botoesPdf.get(r);
             if (b) b.hidden = false;
+            const v = botoesVer.get(r);
+            if (v) v.hidden = false;
           }
         }
       };
@@ -1418,6 +1436,7 @@ if (typeof document !== "undefined") {
       if (r.doi) acoes.appendChild(botaoCopiar("Copiar DOI", () => r.doi));
       acoes.appendChild(botaoLista(r));
       acoes.appendChild(botaoPdf(r));
+      acoes.appendChild(botaoVer(r));
       // Página da obra em cada base onde ela apareceu (o link do título já leva ao artigo).
       for (const l of r.links || (r.urlS2 ? [{ fonte: "semantic", url: r.urlS2 }] : [])) {
         const a = el("a", "botao botao-secundario botao-pequeno", `Ver no ${NOMES_FONTE[l.fonte]}`);
