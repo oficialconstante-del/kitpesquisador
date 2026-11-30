@@ -530,7 +530,7 @@ a.selo.selo-aberto:hover { background: var(--cor-selo-aberto-hover); color: var(
    (camada final; usa os mesmos tokens de :root e funciona no modo escuro)
    ========================================================================== */
 :root {
-  --largura-pagina: 58rem;
+  --largura-pagina: calc(50vw + 29rem); /* margens laterais 50% menores que com 58rem */
   --raio: 10px;
   --raio-pequeno: 7px;
   --sombra: 0 1px 2px rgba(15, 37, 72, 0.06), 0 6px 18px -8px rgba(15, 37, 72, 0.14);
@@ -855,5 +855,3 @@ summary { padding: 0.15rem 0; }
 .acoes { align-items: center; row-gap: var(--espaco-2); }
 .resultado { padding-bottom: var(--espaco-3); }
 .resultado .selos { margin-top: var(--espaco-1); }
-
-.botao-ver[hidden] { display: none; }
