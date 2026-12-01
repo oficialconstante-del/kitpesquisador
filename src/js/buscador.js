@@ -995,6 +995,7 @@ function formatoObra(r) {
   if (/livro|book|cap[ií]tulo|monografia/i.test(r.tipo || "")) return 1; // livro
   return r.url ? 2 : 3; // página HTML
 }
+// `chave` pode ser um critério ou uma lista deles: cada critério seguinte só desempata o anterior.
 function ordenarResultados(rs, chave, anoAtual) {
   const ano = anoAtual || new Date().getFullYear();
   const nulo = (v) => v === null || v === undefined || Number.isNaN(v);
@@ -1017,9 +1018,12 @@ function ordenarResultados(rs, chave, anoAtual) {
     aberto: asc((r) => (r.aberto || r.pdf ? 0 : 1)),
     doi: asc((r) => (r.doi ? 0 : 1)),
   };
-  const regra = regras[chave];
-  if (!regra) return rs.slice();
-  return rs.map((r, i) => [r, i]).sort((x, y) => regra(x[0], y[0]) || x[1] - y[1]).map((x) => x[0]);
+  const lista = (Array.isArray(chave) ? chave : [chave]).filter((k) => k === "relevancia" || regras[k]);
+  const pos = new Map(rs.map((r, i) => [r, i]));
+  regras.relevancia = (a, b) => pos.get(a) - pos.get(b);
+  if (!lista.length || lista[0] === "relevancia") return rs.slice(); // a relevância não tem empates
+  const comparar = (a, b) => { for (const k of lista) { const d = regras[k](a, b); if (d) return d; } return pos.get(a) - pos.get(b); };
+  return rs.slice().sort(comparar);
 }
 
 // Métricas ao estilo do Publish or Perish, calculadas sobre os resultados dados.
@@ -1574,10 +1578,42 @@ if (typeof document !== "undefined") {
     let carregados = [];
     let ultimaBusca = { p: null, total: 0 };
     let pagLocal = 1;
-    const selOrdem = $("ordem-resultados"), selPorPag = $("por-pagina"), barraRes = $("barra-resultados");
+    const selOrdem = $("ordem-resultados"), caixaCriterios = $("criterios"), btnMaisCriterio = $("criterio-mais"), selPorPag = $("por-pagina"), barraRes = $("barra-resultados");
     const navLocal = $("paginacao-local"), faixaExibida = $("faixa-exibida"), notaOrdem = $("ordem-nota");
     const LS_POR_PAG = "kp_por_pagina";
     try { const v = localStorage.getItem(LS_POR_PAG); if (v && selPorPag.querySelector(`option[value="${v}"]`)) selPorPag.value = v; } catch (e) { /* ok */ }
+    const MAX_CRITERIOS = 4;
+    const criterios = () => Array.from(caixaCriterios.querySelectorAll("select.criterio")).map((x) => x.value);
+    const precisaAutores = () => criterios().some((k) => k === "haut" || k === "gaut");
+    function atualizarCriterios() {
+      const ks = criterios();
+      btnMaisCriterio.hidden = ks.length >= MAX_CRITERIOS;
+      caixaCriterios.querySelectorAll(".criterio-linha").forEach((linha, i) => {
+        linha.querySelector("select").setAttribute("aria-label", `Critério ${i + 2} (desempate)`);
+        linha.querySelector("button").setAttribute("aria-label", `Remover o critério ${i + 2}`);
+      });
+      const iRel = ks.indexOf("relevancia");
+      if (iRel >= 0 && iRel < ks.length - 1) {
+        notaOrdem.textContent = "A relevância não tem empates (cada obra tem uma posição só), então os critérios depois dela não mudam a ordem. Coloque a relevância por último para usá-la como desempate.";
+        notaOrdem.hidden = false;
+      }
+    }
+    function adicionarCriterio() {
+      const usados = criterios();
+      const linha = el("span", "criterio-linha");
+      const sel = selOrdem.cloneNode(true);
+      sel.removeAttribute("id");
+      sel.value = Array.from(sel.options).map((o) => o.value).find((v) => !usados.includes(v)) || "relevancia";
+      const rem = el("button", "criterio-remover", "×");
+      rem.type = "button";
+      rem.addEventListener("click", () => { linha.remove(); atualizarCriterios(); reordenar(); btnMaisCriterio.focus(); });
+      linha.append(el("span", "criterio-sep", "depois"), sel, rem);
+      caixaCriterios.appendChild(linha);
+      atualizarCriterios();
+      sel.focus();
+      reordenar();
+    }
+    btnMaisCriterio.addEventListener("click", adicionarCriterio);
     const porPagina = () => (selPorPag.value === "todos" ? Infinity : parseInt(selPorPag.value, 10) || POR_PAGINA);
 
     function desenharResultados(rs, total) {
@@ -1585,12 +1621,12 @@ if (typeof document !== "undefined") {
       ultimaBusca.total = total || rs.length;
       pagLocal = 1;
       barraRes.hidden = !rs.length;
-      if (selOrdem.value === "haut" || selOrdem.value === "gaut") carregarIndicesAutores(selOrdem.value === "gaut").then(renderizar);
+      if (precisaAutores()) carregarIndicesAutores(criterios().includes("gaut")).then(() => { atualizarCriterios(); renderizar(); });
       else renderizar();
     }
 
     function renderizar() {
-      const ordenados = ordenarResultados(carregados, selOrdem.value);
+      const ordenados = ordenarResultados(carregados, criterios());
       const pp = porPagina();
       const paginas = Math.max(1, Math.ceil(ordenados.length / pp));
       pagLocal = Math.min(Math.max(1, pagLocal), paginas);
@@ -1617,13 +1653,15 @@ if (typeof document !== "undefined") {
       enriquecerPdf(fatia);
     }
 
-    selOrdem.addEventListener("change", async () => {
+    async function reordenar() {
       pagLocal = 1;
       notaOrdem.hidden = true;
-      if (selOrdem.value === "haut" || selOrdem.value === "gaut") await carregarIndicesAutores(selOrdem.value === "gaut");
-      renderizar();
-      if (window.kpEvento) window.kpEvento("busca-ordem-" + selOrdem.value);
-    });
+      if (precisaAutores()) await carregarIndicesAutores(criterios().includes("gaut"));
+      atualizarCriterios();
+      if (carregados.length) renderizar();
+      if (window.kpEvento) window.kpEvento("busca-ordem-" + criterios().join("+"));
+    }
+    caixaCriterios.addEventListener("change", (e) => { if (e.target.matches("select.criterio")) reordenar(); });
 
     selPorPag.addEventListener("change", () => {
       try { localStorage.setItem(LS_POR_PAG, selPorPag.value); } catch (e) { /* ok */ }
@@ -1685,6 +1723,7 @@ if (typeof document !== "undefined") {
       if (pid) progFim(pid);
       aplicar();
       const sem = alvo.filter((r) => (comG ? r.gAutor : r.hAutor) == null).length;
+      if (!carregados.length) return;
       notaOrdem.textContent = sem ? `${nf.format(sem)} ${sem === 1 ? "obra não tem" : "obras não têm"} o primeiro autor identificado no OpenAlex e ${sem === 1 ? "fica" : "ficam"} no fim da lista.` : "";
       notaOrdem.hidden = !sem;
     }
