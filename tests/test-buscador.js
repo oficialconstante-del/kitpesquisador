@@ -545,3 +545,25 @@ teste("frases de status do plano e DOI no OpenAlex", () => {
 });
 
 console.log(`\n${ok} testes do buscador passaram.`);
+
+teste("ordenação local: citações, ano, autor, formato, DOI e empates estáveis", () => {
+  const rs = [
+    { titulo: "B", citacoes: 5, ano: 2020, autores: [{ nome: "Ana Souza" }], url: "u", doi: "" },
+    { titulo: "A", citacoes: 50, ano: 2010, autores: [{ nome: "Carlos Almeida" }], pdf: "p", doi: "10.1/x" },
+    { titulo: "C", citacoes: 5, ano: null, autores: [], tipo: "Livro", doi: "" },
+  ];
+  assert.deepEqual(B.ordenarResultados(rs, "citacoes").map((r) => r.titulo), ["A", "B", "C"]);
+  assert.deepEqual(B.ordenarResultados(rs, "recentes").map((r) => r.titulo), ["B", "A", "C"]);
+  assert.deepEqual(B.ordenarResultados(rs, "antigas").map((r) => r.titulo), ["A", "B", "C"]);
+  assert.deepEqual(B.ordenarResultados(rs, "autor").map((r) => r.titulo), ["A", "B", "C"]);
+  assert.deepEqual(B.ordenarResultados(rs, "formato").map((r) => r.titulo), ["A", "C", "B"]);
+  assert.deepEqual(B.ordenarResultados(rs, "doi").map((r) => r.titulo), ["A", "B", "C"]);
+  assert.deepEqual(B.ordenarResultados(rs, "citano", 2025).map((r) => r.titulo), ["A", "B", "C"]);
+  assert.deepEqual(B.ordenarResultados(rs, "relevancia").map((r) => r.titulo), ["B", "A", "C"]);
+  assert.notEqual(B.ordenarResultados(rs, "relevancia"), rs);
+});
+
+teste("normalizarOpenAlex guarda os ids dos autores", () => {
+  const r = B.normalizarOpenAlex({ id: "W1", authorships: [{ author: { id: "https://openalex.org/A123", display_name: "X" } }] });
+  assert.deepEqual(r.idsAutores, ["A123"]);
+});
