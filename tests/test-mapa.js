@@ -174,4 +174,14 @@ teste("CSV com cabeçalho, aspas e geração", () => {
   assert.ok(csv.includes('Central,"Título, com ""aspas"""'));
 });
 
+teste("limite por geração tira as menos citadas e limpa os índices", () => {
+  const G = M.novoGrafo();
+  const s = M.adicionarObra(G, M.obraDeOpenAlex(w("W1")), 0);
+  for (let i = 2; i <= 6; i++) M.ligar(G, M.adicionarObra(G, M.obraDeOpenAlex(w("W" + i, { cited_by_count: i })), 1), s);
+  assert.equal(M.limitarGeracao(G, 1, 3), 2);
+  assert.equal(G.nos.size, 4);
+  assert.ok(!G.porOA.has("W2") && G.porOA.has("W6"));
+  assert.equal(M.arestas(G).length, 3);
+});
+
 console.log("\n" + ok + " testes do mapa passaram.");
