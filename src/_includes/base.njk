@@ -24,9 +24,11 @@
   {% if semindexar %}<meta name="robots" content="noindex">{% endif %}
   <script>
     try {
-      var tema = localStorage.getItem("kp_tema");
+      var r = document.documentElement, tema = localStorage.getItem("kp_tema"), letra = localStorage.getItem("kp_letra"), fonte = localStorage.getItem("kp_fonte");
       if (!tema && window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches) tema = "escuro";
-      if (tema === "escuro") document.documentElement.setAttribute("data-tema", "escuro");
+      if (tema && tema !== "claro" && tema !== "padrao") r.setAttribute("data-tema", tema);
+      if (letra && letra !== "padrao") r.setAttribute("data-letra", letra);
+      if (fonte && fonte !== "normal") r.setAttribute("data-fonte", fonte);
     } catch (e) {}
   </script>
   <link rel="stylesheet" href="/css/estilo.css?v={{ versao }}">
