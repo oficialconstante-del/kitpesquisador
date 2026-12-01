@@ -1089,7 +1089,7 @@ if (typeof document !== "undefined") {
       definir("crossref", temMapa ? (usarCR.checked ? plural(conta.crossref, "obra", "obras") : "desligado") : "");
       const s2 = statusS2.estado;
       const vet = statusS2.vetores ? " · " + plural(statusS2.vetores, "vetor", "vetores") : "";
-      definir("semantic", !temMapa ? "" : s2 === "carregando" ? "carregando…" : s2 === "limite" ? "ignorado (limite de uso)" : s2 === "erro" ? "sem resposta" : s2 === "desligado" ? "desligado" : plural(conta.semantic, "obra", "obras") + vet,
+      definir("semantic", !temMapa ? "" : s2 === "carregando" ? "carregando…" : s2 === "limite" ? "ignorado (limite de uso)" : s2 === "erro" ? "sem resposta (tente de novo)" : s2 === "desligado" ? "desligado" : [conta.semantic ? plural(conta.semantic, "obra", "obras") : "", statusS2.vetores ? plural(statusS2.vetores, "vetor", "vetores") : ""].filter(Boolean).join(" · ") || "nenhuma obra",
         s2 === "limite" ? "O limite compartilhado de uso do Semantic Scholar foi atingido. O mapa usa só o OpenAlex e o Crossref; tente de novo em alguns minutos." : vet ? "Vetores SPECTER2 usados para medir a similaridade semântica." : "");
       const opt = selLigacoes.querySelector('option[value="semantica"]');
       if (opt) opt.disabled = !vetores.size;
