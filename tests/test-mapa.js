@@ -237,4 +237,51 @@ teste("similaridade semântica (SPECTER2) aproxima obras sem citações em comum
   assert.ok(M.calcularSimilaridade(G, 5).sem.length === 0);
 });
 
+teste("nível 1: TF-IDF multilíngue e tópicos do OpenAlex aproximam obras do mesmo tema", () => {
+  assert.deepEqual(M.tokenizar("As Religiões da Mesopotâmia e la historia de los reyes: the Kings"), ["religioe", "mesopotamia", "historia", "reye", "king"]);
+  const nos = [
+    { chave: "a", titulo: "Divinização de reis na Mesopotâmia antiga", resumo: "Naram-Sin e a divinização do rei acadiano." },
+    { chave: "b", titulo: "The deification of Mesopotamian kings: Naram-Sin", resumo: "Naram-Sin divinização acadiano." },
+    { chave: "c", titulo: "Redes sociais e mercado de trabalho", resumo: "Laços fracos e emprego." },
+    { chave: "d", titulo: "Laços fracos no mercado de trabalho brasileiro", resumo: "Redes sociais e emprego." },
+  ];
+  const sim = M.similaridadeNivel1(nos);
+  const v = (i, j) => sim.get(i * 4 + j) || 0;
+  assert.ok(v(0, 1) > 0.1 && v(2, 3) > 0.5);
+  assert.equal(v(0, 2), 0);
+  // com tópicos do OpenAlex: metade tópicos, metade texto
+  const t = (id) => ({ topicosOA: [{ id, score: 0.9, sub: "S1", campo: "F1" }] });
+  const comTopicos = [{ chave: "x", titulo: "Alpha beta gamma", ...t("T1") }, { chave: "y", titulo: "Delta epsilon zeta", ...t("T1") }, { chave: "z", titulo: "Eta theta iota", ...t("T9") }, { chave: "w", titulo: "Kappa", ...t("T9") }];
+  const s2 = M.similaridadeNivel1(comTopicos);
+  assert.ok((s2.get(0 * 4 + 1) || 0) > (s2.get(0 * 4 + 2) || 0));
+  assert.ok(M.vetorTaxonomia({ topico: "Ancient Near East", area: "History" }).size === 2);
+});
+
+teste("cascata: SPECTER2 prevalece sobre o nível 1 no mesmo par", () => {
+  const G = M.novoGrafo();
+  const a = M.adicionarObra(G, { titulo: "Divinização de reis na Mesopotâmia antiga", bases: ["semantic"] }, 1);
+  const b = M.adicionarObra(G, { titulo: "Divinização dos reis acadianos na Mesopotâmia", bases: ["semantic"] }, 1);
+  const c = M.adicionarObra(G, { titulo: "Laços fracos no mercado de trabalho", bases: ["semantic"] }, 1);
+  M.adicionarObra(G, { titulo: "Laços fortes e redes de emprego", bases: ["semantic"] }, 1);
+  const so1 = M.calcularSimilaridade(G, 5);
+  assert.ok(so1.sem.some((x) => x[3] === "n1"));
+  const v = new Map([[a, M.normalizarVetor([1, 0, 0])], [b, M.normalizarVetor([0.99, 0.1, 0])], [c, M.normalizarVetor([0, 1, 0])]]);
+  const S = M.calcularSimilaridade(G, 5, { specter: v });
+  const i = S.idx.get(a), j = S.idx.get(b);
+  const par = S.sem.filter((x) => x[0] === Math.min(i, j) && x[1] === Math.max(i, j));
+  assert.equal(par.length, 1);
+  assert.equal(par[0][3], "specter");
+});
+
+teste("limpeza: barras de BibTeX/LaTeX e rótulos genéricos de livro", () => {
+  assert.equal(M.limparTexto("Religião\\ões"), "Religião/ões");
+  assert.equal(M.limparTexto("Educa\\c{c}\\~{a}o e Hist{\\'o}ria \\& mem\\'oria"), "Educação e História & memória");
+  assert.ok(M.ehGenerico("All Book") && M.ehGenerico("Table of Contents") && M.ehGenerico("Front Matter"));
+  assert.equal(M.tituloComContexto("Front Matter", "Cognitive Science and Ancient Israelite Religion"), "Front Matter (Cognitive Science and Ancient Israelite Religion)");
+  const G = M.novoGrafo();
+  assert.equal(M.adicionarObra(G, { titulo: "All Book", bases: ["crossref"] }, -1), "");
+  assert.equal(G.nos.size, 0);
+  assert.ok(M.adicionarObra(G, { titulo: "All Book", fonte: "Livro X", bases: ["crossref"] }, -1));
+});
+
 console.log("\n" + ok + " testes do mapa passaram.");
