@@ -112,5 +112,27 @@ const PNG = Uint8Array.from(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAA
     assert.equal(N.formatarTamanho(2048), "2 KB");
     assert.equal(N.formatarTamanho(5 * 1048576), "5,0 MB");
   });
+  await teste("busca por significado: trechos com sobreposição, sem atravessar páginas e sem hifenização", () => {
+    const palavras = (n, pre) => Array.from({ length: n }, (_, i) => pre + i).join(" ");
+    const tr = N.dividirEmTrechos([{ p: 1, texto: palavras(300, "a") }, { p: 2, texto: palavras(40, "b") }, { p: 3, texto: "curto demais" }], { palavras: 100, sobre: 20 });
+    assert.deepEqual(tr.map((x) => x.p), [1, 1, 1, 1, 2]);
+    const a = tr[0].t.split(" "), b = tr[1].t.split(" ");
+    assert.equal(a.length, 100);
+    assert.deepEqual(a.slice(-20), b.slice(0, 20)); // sobreposição de 20 palavras
+    assert.ok(tr[3].t.split(" ").length >= 8 && tr[3].t.endsWith("a299"));
+    assert.ok(!tr.some((x) => x.p === 3)); // página quase vazia é ignorada
+    const h = N.dividirEmTrechos([{ p: 5, texto: "A divini-\nzação do rei acadiano foi um processo político longo e complexo de legitimação" }]);
+    assert.ok(h[0].t.includes("divinização") && h.length === 1);
+  });
+
+  await teste("busca por significado: classificar devolve os vetores mais próximos", () => {
+    const n = (v) => { const m = Math.hypot(...v); return v.map((x) => x / m); };
+    const vet = [n([1, 0, 0]), n([0.9, 0.1, 0]), n([0, 1, 0]), null, n([0, 0, 1])];
+    const r = N.classificar(n([1, 0.05, 0]), vet, 3);
+    assert.deepEqual(r.map((x) => x.i), [0, 1, 2]);
+    assert.ok(r[0].s > r[1].s && r[1].s > r[2].s);
+    assert.equal(N.classificar(n([0, 0, 1]), vet, 1)[0].i, 4);
+  });
+
   console.log(`\n${ok} testes de PDF passaram.`);
 })().catch((e) => { console.error(e); process.exit(1); });
