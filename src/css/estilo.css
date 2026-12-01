@@ -1474,3 +1474,15 @@ html.est-aberto { overflow: hidden; }
 .mapa-ia:hover { background: var(--cor-azul-claro); border-style: solid; }
 .mapa-ia[aria-pressed="true"] { border-style: solid; border-color: var(--cor-destaque); color: var(--cor-destaque); }
 .mapa-ia:focus-visible { outline: 3px solid var(--cor-foco); outline-offset: 2px; }
+
+/* Studio PDF: busca por significado (IA local) */
+.est-sem { width: min(60rem, 100%); margin: 0 auto; display: flex; flex-direction: column; gap: var(--espaco-3); }
+.est-sem-prog { width: 100%; height: 1.1rem; accent-color: var(--cor-destaque); }
+.est-sem-form { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.est-sem-form input[type="search"] { flex: 1 1 18rem; min-height: 2.6rem; padding: 0.4rem 0.8rem; font: inherit; border: 1px solid var(--cor-linha-campo); border-radius: 8px; background: var(--cor-superficie); color: var(--cor-texto); }
+.est-sem-ac { display: flex; justify-content: flex-end; }
+.est-sem-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.6rem; }
+.est-sem-res { padding: 0.7rem 0.9rem; border: 1px solid var(--cor-linha-campo); border-radius: 10px; background: var(--cor-superficie); }
+.est-sem-cab { display: flex; justify-content: space-between; gap: 0.6rem; margin-bottom: 0.3rem; font-size: 0.88rem; color: var(--cor-texto-suave); }
+.est-sem-txt { display: block; line-height: 1.55; }
+.est-sem-txt mark { background: color-mix(in srgb, var(--cor-destaque) 28%, transparent); color: inherit; border-radius: 3px; padding: 0 0.1em; }
