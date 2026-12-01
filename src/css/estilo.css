@@ -1156,3 +1156,13 @@ html.est-aberto { overflow: hidden; }
 .barra-resultados select:hover { border-color: var(--cor-primaria); }
 .barra-resultados select:focus { outline: none; border-color: var(--cor-primaria); box-shadow: 0 0 0 3px color-mix(in srgb, var(--cor-foco) 28%, transparent); }
 .barra-resultados label { color: var(--cor-primaria-escura); }
+
+/* ---- Classificação com vários critérios ---- */
+.criterios { display: flex; flex-wrap: wrap; align-items: center; gap: var(--espaco-2); }
+.criterio-linha { display: inline-flex; align-items: center; gap: 0.4rem; }
+.criterio-sep { font-size: 0.82rem; color: var(--cor-texto-suave); }
+.criterio-sep::before { content: "→ "; }
+.criterio-remover { cursor: pointer; width: 1.8rem; height: 1.8rem; border-radius: 50%; border: 1px solid var(--cor-linha-campo); background: var(--cor-superficie); color: var(--cor-texto-suave); font-size: 1rem; line-height: 1; }
+.criterio-remover:hover, .criterio-remover:focus-visible { border-color: var(--cor-erro); color: var(--cor-erro); }
+.criterios-bloco #criterio-mais { align-self: flex-start; margin-top: 0.3rem; }
+.barra-resultados-campos { align-items: start; }
