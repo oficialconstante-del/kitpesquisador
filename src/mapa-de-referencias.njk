@@ -1,0 +1,179 @@
+---
+layout: base.njk
+titulo: "Mapa de referências: rede de citações de artigos e livros"
+descricao: "Gere grátis o mapa de citações de uma obra, no estilo Connected Papers e Litmaps: o que ela citou e quem a citou, até a 3ª geração, agrupado por relações. Dados do OpenAlex, Crossref e Semantic Scholar."
+permalink: /mapa-de-referencias/
+scripts:
+  - referencias.js
+  - fontes-extras.js
+  - buscador.js
+  - mapa.js
+---
+<h1>Mapa de referências</h1>
+<p class="texto intro-curta">Veja a rede de citações de uma obra: a bibliografia que ela citou e os trabalhos que a citaram, até a 3ª geração para trás e para frente, agrupados por afinidade. Os dados vêm do OpenAlex, do Crossref e do Semantic Scholar, consultados direto do seu navegador.</p>
+
+<form id="mapa-form" class="cartao mapa-form" autocomplete="off" role="search"
+      data-openalex="{{ site.buscador.openalexBase }}" data-crossref="{{ site.buscador.crossrefBase }}"
+      data-semantic="https://api.semanticscholar.org" data-email="{{ site.email }}">
+  <label for="mapa-obra" class="mapa-rotulo-forte">Obra de partida</label>
+  <div class="linha-busca">
+    <input id="mapa-obra" type="search" placeholder="DOI, link (doi.org, OpenAlex, Semantic Scholar) ou título da obra" required>
+    <button type="submit" class="botao">Gerar mapa</button>
+  </div>
+  <p class="nota-ajuda">Exemplo: <button type="button" id="mapa-exemplo" class="botao-link" data-obra="10.1086/228311">Granovetter, “The Strength of Weak Ties” (1973)</button></p>
+  <div class="mapa-opcoes">
+    <div class="campo-inline">
+      <label for="mapa-tras">Gerações para trás</label>
+      <select id="mapa-tras">
+        <option value="0">Nenhuma</option>
+        <option value="1">1 (o que a obra citou)</option>
+        <option value="2" selected>2</option>
+        <option value="3">3</option>
+      </select>
+    </div>
+    <div class="campo-inline">
+      <label for="mapa-frente">Gerações para frente</label>
+      <select id="mapa-frente">
+        <option value="0">Nenhuma</option>
+        <option value="1">1 (quem citou a obra)</option>
+        <option value="2" selected>2</option>
+        <option value="3">3</option>
+      </select>
+    </div>
+    <div class="campo-inline">
+      <label for="mapa-amp">Obras na 2ª e 3ª gerações</label>
+      <select id="mapa-amp">
+        <option value="15">15 por geração</option>
+        <option value="30" selected>30 por geração</option>
+        <option value="60">60 por geração</option>
+        <option value="100">100 por geração</option>
+      </select>
+    </div>
+    <fieldset class="mapa-bases">
+      <legend>Bases</legend>
+      <label class="marcador"><input type="checkbox" checked disabled> OpenAlex</label>
+      <label class="marcador"><input id="mapa-crossref" type="checkbox" checked> Crossref</label>
+      <label class="marcador"><input id="mapa-semantic" type="checkbox" checked> Semantic Scholar</label>
+    </fieldset>
+  </div>
+  <p class="nota-ajuda">A 1ª geração traz toda a bibliografia encontrada e até 300 obras que citam a obra (as mais citadas). Da 2ª geração em diante entram as obras mais ligadas à geração anterior.</p>
+  <div id="mapa-recentes" class="mapa-recentes" hidden></div>
+</form>
+
+<div id="mapa-escolha" class="cartao mapa-escolha" hidden></div>
+<p id="mapa-msg" class="mensagem" role="status" aria-live="polite" hidden></p>
+<div id="mapa-prog" class="progresso" hidden>
+  <div class="progresso-topo"><span id="mapa-prog-rotulo">Carregando…</span><span><span id="mapa-prog-pct" aria-hidden="true">0%</span> <button type="button" id="mapa-parar" class="botao-link">Parar</button></span></div>
+  <div id="mapa-prog-trilho" class="progresso-trilho" role="progressbar" aria-label="Progresso da montagem do mapa" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="mapa-prog-barra" class="progresso-barra"></div></div>
+</div>
+
+<section id="mapa-area" class="mapa-area" hidden aria-label="Mapa de referências">
+  <div id="mapa-resumo" class="mapa-resumo"></div>
+  <div class="mapa-barra" role="toolbar" aria-label="Controles do mapa">
+    <div class="mapa-seg" role="group" aria-label="Disposição">
+      <button type="button" data-disp="rede" aria-pressed="true">Rede de relações</button>
+      <button type="button" data-disp="tempo" aria-pressed="false">Linha do tempo</button>
+      <button type="button" data-disp="geracoes" aria-pressed="false">Gerações</button>
+    </div>
+    <label class="mapa-ctl">Agrupar por
+      <select id="mapa-agrupar">
+        <option value="relacao">Relação (afinidade)</option>
+        <option value="vinculo">Vínculo com a obra central</option>
+        <option value="geracao">Geração</option>
+        <option value="area">Área (OpenAlex)</option>
+        <option value="decada">Década</option>
+        <option value="fonte">Periódico ou editora</option>
+      </select>
+    </label>
+    <label class="mapa-ctl">Ligações
+      <select id="mapa-ligacoes">
+        <option value="citacoes">Citações diretas</option>
+        <option value="similaridade">Afinidade</option>
+        <option value="nenhuma">Ocultar</option>
+      </select>
+    </label>
+    <div class="mapa-zoom" role="group" aria-label="Zoom">
+      <button type="button" id="mapa-zoom-menos" aria-label="Diminuir zoom">−</button>
+      <button type="button" id="mapa-zoom-mais" aria-label="Aumentar zoom">+</button>
+      <button type="button" id="mapa-ajustar">Ajustar</button>
+      <button type="button" id="mapa-tela-cheia">Tela cheia</button>
+    </div>
+    <details class="mapa-exportar">
+      <summary class="botao botao-secundario botao-pequeno">Exportar</summary>
+      <div id="mapa-exportar" class="mapa-menu">
+        <button type="button" data-exp="png">Imagem PNG</button>
+        <button type="button" data-exp="svg">Imagem SVG</button>
+        <button type="button" data-exp="csv">Planilha CSV (obras visíveis)</button>
+        <button type="button" data-exp="bib">BibTeX (obras visíveis)</button>
+        <button type="button" data-exp="ris">RIS (obras visíveis)</button>
+        <button type="button" data-exp="abnt">Lista ABNT (obras visíveis)</button>
+        <button type="button" data-exp="link">Copiar link deste mapa</button>
+      </div>
+    </details>
+  </div>
+  <div class="mapa-filtros">
+    <div id="mapa-ger-filtro" class="mapa-chips" role="group" aria-label="Gerações exibidas"></div>
+    <div class="mapa-filtros-campos">
+      <label>Ano de <input id="mapa-de" type="number" min="1500" max="2100" inputmode="numeric"></label>
+      <label>até <input id="mapa-ate" type="number" min="1500" max="2100" inputmode="numeric"></label>
+      <label>Citações mín. <input id="mapa-mincit" type="number" min="0" inputmode="numeric"></label>
+      <label>Destacar <input id="mapa-filtro-txt" type="search" placeholder="autor, título, ano"></label>
+    </div>
+  </div>
+  <div class="mapa-corpo">
+    <div id="mapa-tela" class="mapa-tela">
+      <canvas id="mapa-canvas" tabindex="0" role="img" aria-label="Mapa de citações"></canvas>
+      <div id="mapa-dica" class="mapa-dica" hidden></div>
+      <div id="mapa-legenda" class="mapa-legenda"></div>
+      <p class="mapa-instrucao">Arraste para mover · role ou pince para zoom · clique numa obra para ver detalhes · clique duplo para expandir</p>
+    </div>
+    <aside class="mapa-lateral" aria-label="Detalhes e listas">
+      <div id="mapa-detalhe" class="mapa-detalhe" aria-live="polite"></div>
+      <div class="mapa-abas" role="tablist" aria-label="Listas de obras">
+        <button type="button" role="tab" data-aba="citou">Citou</button>
+        <button type="button" role="tab" data-aba="citado">Citada por</button>
+        <button type="button" role="tab" data-aba="base">Obras de base</button>
+        <button type="button" role="tab" data-aba="derivadas">Derivadas</button>
+        <button type="button" role="tab" data-aba="todas">Todas</button>
+      </div>
+      <p id="mapa-lista-nota" class="mapa-lista-nota"></p>
+      <div class="mapa-lista-barra">
+        <label>Ordenar
+          <select id="mapa-lista-ordem">
+            <option value="autor">Autor (A–Z)</option>
+            <option value="citacoes">Mais citadas</option>
+            <option value="afinidade">Afinidade com a obra central</option>
+            <option value="ligacoes">Mais ligadas no mapa</option>
+            <option value="recentes">Mais recentes</option>
+            <option value="antigas">Mais antigas</option>
+            <option value="titulo">Título (A–Z)</option>
+          </select>
+        </label>
+        <div id="mapa-lista-exportar" class="mapa-lista-exp">
+          <button type="button" data-exp="copiar">Copiar ABNT</button>
+          <button type="button" data-exp="bib">.bib</button>
+          <button type="button" data-exp="ris">.ris</button>
+          <button type="button" data-exp="csv">.csv</button>
+        </div>
+      </div>
+      <ol id="mapa-lista" class="mapa-lista"></ol>
+    </aside>
+  </div>
+</section>
+
+<section class="texto mapa-ajuda">
+  <h2>Como ler o mapa</h2>
+  <ul>
+    <li><strong>Cada círculo é uma obra.</strong> O tamanho indica quantas vezes ela foi citada; a obra central tem um anel dourado. Círculos vazados são referências que o Crossref registrou só como texto, sem identificador.</li>
+    <li><strong>Rede de relações</strong> aproxima obras parecidas, como no Connected Papers: obras que citam as mesmas fontes (acoplamento bibliográfico) ou que são citadas juntas (cocitação) ficam perto, mesmo sem citar uma à outra.</li>
+    <li><strong>Linha do tempo</strong> põe o ano no eixo horizontal e as citações no vertical, como no Litmaps. <strong>Gerações</strong> mostra uma coluna por geração, da 3ª para trás à 3ª para frente.</li>
+    <li><strong>Cores</strong> seguem o agrupamento escolhido. Em “Relação”, cada cor é um grupo de obras afins, nomeado pelo tópico mais comum no OpenAlex. Clique num item da legenda para ocultar ou mostrar o grupo.</li>
+    <li>Ao selecionar uma obra, as linhas <span style="color:#2f6db5;font-weight:600">azuis</span> levam ao que ela citou e as <span style="color:#c2553a;font-weight:600">vermelhas</span> vêm de quem a citou.</li>
+  </ul>
+  <h2>Perguntas frequentes</h2>
+  <details><summary>De onde vêm os dados?</summary><p>Do <a href="https://openalex.org" rel="noopener noreferrer">OpenAlex</a> (referências, citações, tópicos e as gerações seguintes), do <a href="https://www.crossref.org" rel="noopener noreferrer">Crossref</a> (a lista de referências depositada pela editora, inclusive as que não têm DOI) e do <a href="https://www.semanticscholar.org" rel="noopener noreferrer">Semantic Scholar</a> (referências e citações que faltam nas outras bases). As obras repetidas são unidas pelo DOI ou pelo título e ano.</p></details>
+  <details><summary>Por que a bibliografia aparece incompleta?</summary><p>As bases só registram as referências que as editoras depositam. Livros, obras antigas e revistas sem DOI costumam ter pouca ou nenhuma referência registrada. Nesses casos, a lista “Citou” mostra o que foi encontrado, e a aba “Citada por” costuma ser mais completa.</p></details>
+  <details><summary>O que são as gerações?</summary><p>A 1ª geração para trás é a bibliografia da obra; a 2ª é a bibliografia dessa bibliografia (as obras mais citadas por ela), e assim por diante. A 1ª geração para frente são as obras que citam a obra central; a 2ª, as que citam essas obras. Para o mapa continuar legível, da 2ª geração em diante entram só as obras mais ligadas à geração anterior.</p></details>
+  <details><summary>O que fazem “Expandir” e “Centralizar”?</summary><p>“Expandir” (ou clique duplo no círculo) acrescenta as referências e as citações de uma obra ao mapa atual. “Centralizar” gera um novo mapa com aquela obra no centro.</p></details>
+  <details><summary>O que buscamos fica guardado?</summary><p>Não. As consultas vão direto do seu navegador para as bases. O site guarda só, no próprio navegador, a lista dos seus mapas recentes, que você pode apagar a qualquer momento.</p></details>
+</section>
