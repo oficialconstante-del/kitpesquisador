@@ -222,6 +222,20 @@ function unirTextos(G) {
   return unidas;
 }
 
+// Tira uma obra do grafo (e dos índices e ligações explícitas).
+function removerNo(G, ch) {
+  G.nos.delete(ch);
+  for (const m of [G.porOA, G.porS2, G.porDoi, G.porTitulo]) for (const [k, v] of m) if (v === ch) m.delete(k);
+  for (const k of [...G.explicitas]) { const [a, b] = k.split(">"); if (a === ch || b === ch) G.explicitas.delete(k); }
+}
+
+// Mantém só as «limite» obras mais citadas de uma geração (as bases somadas podem passar do limite).
+function limitarGeracao(G, ger, limite) {
+  const l = [...G.nos.values()].filter((n) => n.ger === ger).sort((a, b) => (b.citacoes || 0) - (a.citacoes || 0));
+  for (const n of l.slice(limite)) removerNo(G, n.chave);
+  return Math.max(0, l.length - limite);
+}
+
 // Conta quantas listas trazem cada ID (fora de `excluir`); mais frequentes primeiro.
 function contarCandidatos(listas, excluir) {
   const m = new Map();
@@ -347,9 +361,12 @@ function nomearGrupo(membros) {
     const m = new Map();
     for (const n of membros) if (n[campo]) m.set(n[campo], (m.get(n[campo]) || 0) + 1);
     const top = [...m.entries()].sort((a, b) => b[1] - a[1])[0];
-    return top && top[1] / membros.length >= 0.3 ? top[0] : "";
+    return top && top[1] / membros.length >= limite ? top[0] : "";
   };
-  const nome = conta("topico") || conta("area");
+  let limite = 0.25;
+  const topico = conta("topico");
+  limite = 0.2;
+  const nome = topico || conta("area");
   if (nome) return nome;
   const p = palavrasChave(membros.map((n) => n.titulo), 2);
   return p.length ? p.map((w) => w[0].toUpperCase() + w.slice(1)).join(" · ") : "Sem rótulo";
@@ -829,6 +846,7 @@ if (typeof document !== "undefined") {
         }
       }
       await Promise.all(tarefas);
+      limitarGeracao(G, 1, LIM_CITANTES);
 
       // Obras com DOI que ainda não têm registro no OpenAlex: busca pelo DOI (traz as referências para as próximas gerações).
       const semOA = [...G.nos.values()].filter((n) => n.doi && !n.oa);
@@ -1927,7 +1945,7 @@ if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     idOA, normTitulo, interpretarEntrada, rotuloCurto, rotuloGeracao, raioNo,
     obraDeOpenAlex, obraDeSemantic, obraDeCrossref, obraDeReferenciaCrossref,
-    novoGrafo, adicionarObra, unirTextos, palavrasDistintivas, acharNo, ligar, arestas, contarCandidatos,
+    novoGrafo, adicionarObra, unirTextos, removerNo, limitarGeracao, palavrasDistintivas, acharNo, ligar, arestas, contarCandidatos,
     calcularSimilaridade, comunidades, agrupar, nomearGrupo, palavrasChave,
     layoutTempo, layoutGeracoes, criarSimulacao, ligacoesDe, tabelaCsv, urlOA, urlS2Lista, urlCrossrefObra, misturar,
   };
