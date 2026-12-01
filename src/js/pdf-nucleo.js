@@ -248,7 +248,46 @@
     return `${(bytes / 1048576).toFixed(1).replace(".", ",")} MB`;
   }
 
-  const api = { intervalos, gruposPorTexto, gruposDeN, paginasDe, juntar, extrair, remover, organizar, rodar, numerar, marcaDagua, recortar, imagensParaPdf, crc32, criarZip, nomeBase, formatarTamanho };
+  // ---------- Busca por significado: trechos e ranqueamento ----------
+
+  // Divide o texto das páginas ([{ p, texto }]) em trechos de cerca de `palavras` palavras, repetindo `sobre` palavras entre
+  // trechos vizinhos para que uma ideia cortada na fronteira apareça inteira em um deles. Um trecho nunca atravessa páginas,
+  // então cada resultado aponta para uma página só. Hifenização de fim de linha ("pala-\nvra") é desfeita.
+  function dividirEmTrechos(paginas, opc) {
+    const palavras = (opc && opc.palavras) || 150;
+    const sobre = opc && opc.sobre != null ? opc.sobre : 30;
+    const minimo = (opc && opc.minimo) || 8;
+    const passo = Math.max(1, palavras - sobre);
+    const saida = [];
+    for (const pg of paginas || []) {
+      const w = String(pg.texto || "").replace(/(\p{L})-[ \t]*\n[ \t]*(\p{Ll})/gu, "$1$2").replace(/\s+/g, " ").trim().split(" ").filter(Boolean);
+      for (let i = 0; i < w.length; i += passo) {
+        const parte = w.slice(i, i + palavras);
+        if (parte.length < minimo && i > 0) break; // sobra curta: já está coberta pela sobreposição do trecho anterior
+        if (parte.length >= minimo || i === 0) saida.push({ p: pg.p, t: parte.join(" ") });
+        if (i + palavras >= w.length) break;
+      }
+    }
+    return saida.filter((x) => x.t.split(" ").length >= minimo);
+  }
+
+  // Produto escalar de dois vetores já normalizados (= cosseno).
+  function produto(a, b) {
+    let s = 0;
+    const n = Math.min(a.length, b.length);
+    for (let i = 0; i < n; i++) s += a[i] * b[i];
+    return s;
+  }
+
+  // Os `k` vetores mais próximos da consulta: [{ i, s }] do mais para o menos parecido.
+  function classificar(consulta, vetores, k) {
+    const r = [];
+    for (let i = 0; i < vetores.length; i++) if (vetores[i]) r.push({ i, s: produto(consulta, vetores[i]) });
+    r.sort((a, b) => b.s - a.s);
+    return r.slice(0, k || 10);
+  }
+
+  const api = { intervalos, gruposPorTexto, gruposDeN, paginasDe, juntar, extrair, remover, organizar, rodar, numerar, marcaDagua, recortar, imagensParaPdf, crc32, criarZip, nomeBase, formatarTamanho, dividirEmTrechos, produto, classificar };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else raiz.KPPdfNucleo = api;
 })(typeof window !== "undefined" ? window : globalThis);
