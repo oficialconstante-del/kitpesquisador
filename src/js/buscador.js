@@ -1560,6 +1560,13 @@ if (typeof document !== "undefined") {
       acoes.appendChild(botaoPdf(r));
       acoes.appendChild(botaoVer(r));
       acoes.appendChild(botaoStudio(r));
+      const idMapa = r.doi || (String(r.id || "").match(/openalex\.org\/(W\d+)/) || [])[1];
+      if (idMapa) {
+        const m = el("a", "botao botao-secundario botao-pequeno", "Mapa de referências");
+        m.href = "/mapa-de-referencias/?obra=" + encodeURIComponent(idMapa);
+        m.title = "Ver o que esta obra citou e quem a citou, num mapa interativo";
+        acoes.appendChild(m);
+      }
       // Página da obra em cada base onde ela apareceu (o link do título já leva ao artigo).
       for (const l of r.links || (r.urlS2 ? [{ fonte: "semantic", url: r.urlS2 }] : [])) {
         const a = el("a", "botao botao-secundario botao-pequeno", `Ver no ${NOMES_FONTE[l.fonte]}`);
