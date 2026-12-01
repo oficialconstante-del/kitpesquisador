@@ -154,5 +154,17 @@
     "icone": "⚒"
    }
   ]
+ },
+ {
+  "grupo": "Pesquisar com IA",
+  "classe": "de",
+  "itens": [
+   {
+    "id": "semantica",
+    "titulo": "Buscar no PDF por significado",
+    "desc": "Pergunte em português e encontre os trechos do PDF que tratam do assunto, com a página. IA local, sem enviar o arquivo.",
+    "icone": "🧠"
+   }
+  ]
  }
 ]
