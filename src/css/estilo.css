@@ -1469,3 +1469,8 @@ html.est-aberto { overflow: hidden; }
 .aparencia-fonte span { font-family: var(--fonte-texto); font-weight: 700; line-height: 1; }
 .aparencia-tema:focus-visible, .aparencia-chip:focus-visible, .aparencia-fechar:focus-visible { outline: 3px solid var(--cor-foco); outline-offset: 2px; }
 .aparencia-rodape { display: flex; justify-content: space-between; gap: 0.6rem; margin-top: 1.2rem; padding-top: 0.9rem; border-top: 1px solid var(--cor-borda); }
+/* Botão da IA local (nível 3 da similaridade semântica) */
+.mapa-ia { font: inherit; font-size: 0.84rem; min-height: 2.2rem; padding: 0.3rem 0.8rem; border: 1px dashed var(--cor-linha-campo); border-radius: 999px; background: var(--cor-superficie); color: var(--cor-primaria-escura); cursor: pointer; }
+.mapa-ia:hover { background: var(--cor-azul-claro); border-style: solid; }
+.mapa-ia[aria-pressed="true"] { border-style: solid; border-color: var(--cor-destaque); color: var(--cor-destaque); }
+.mapa-ia:focus-visible { outline: 3px solid var(--cor-foco); outline-offset: 2px; }
