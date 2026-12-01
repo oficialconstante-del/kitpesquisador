@@ -2,6 +2,8 @@
 <html lang="{{ site.idioma }}">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="__CSP__">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   {% set tituloCompleto = (titulo + " | " + site.nome) if titulo else (site.nome + " — " + site.slogan) %}
   <title>{{ tituloCompleto }}</title>
@@ -53,7 +55,7 @@
   </script>
   {% if site.goatcounter %}
   <script>window.goatcounter = { path: function () { return location.pathname; } };</script>
-  <script data-goatcounter="https://{{ site.goatcounter }}.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+  <script data-goatcounter="https://{{ site.goatcounter }}.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
   {% endif %}
   <script src="/js/tema.js?v={{ versao }}" defer></script>
   <script src="/js/menu.js?v={{ versao }}" defer></script>
