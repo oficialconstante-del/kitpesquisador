@@ -1141,7 +1141,8 @@ if (typeof document !== "undefined") {
         if (!nos.every((n) => n.pos && n.pos.rede)) { ajustadoUmaVez = false; ajustadoFinal = false; iniciarRede(); return; }
         transitar(new Map(nos.map((n) => [n.chave, n.pos.rede])), animarTroca);
       } else if (disp === "tempo") {
-        extraTempo = layoutTempo(nos, 1400, 760);
+        const t = tamanho();
+        extraTempo = layoutTempo(nos, 1400, Math.max(500, (1400 * t.A) / t.L));
         transitar(extraTempo.pos, animarTroca);
       } else {
         extraGer = layoutGeracoes(nos, AG.grupoDe);
@@ -1514,7 +1515,7 @@ if (typeof document !== "undefined") {
         legenda.appendChild(p);
       }
     }
-    let legendaFechada = window.matchMedia("(max-width: 40rem)").matches;
+    let legendaFechada = false;
     legenda.addEventListener("click", (ev) => {
       if (ev.target.closest(".mapa-legenda-titulo")) { legendaFechada = !legendaFechada; desenharLegenda(); return; }
       const b = ev.target.closest("[data-grupo]");
