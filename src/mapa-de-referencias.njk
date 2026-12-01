@@ -20,7 +20,7 @@ scripts:
     <input id="mapa-obra" type="search" placeholder="DOI, link (doi.org, OpenAlex, Semantic Scholar) ou título da obra" required>
     <button type="submit" class="botao">Gerar mapa</button>
   </div>
-  <p class="nota-ajuda">Exemplo: <button type="button" id="mapa-exemplo" class="botao-link" data-obra="10.1086/228311">Granovetter, “The Strength of Weak Ties” (1973)</button></p>
+  <p class="nota-ajuda">Exemplo: <button type="button" id="mapa-exemplo" class="botao-link" data-obra="10.1086/228311">Granovetter, “Economic Action and Social Structure” (1985)</button></p>
   <div class="mapa-opcoes">
     <div class="campo-inline">
       <label for="mapa-tras">Gerações para trás</label>
@@ -120,12 +120,12 @@ scripts:
       <label>Destacar <input id="mapa-filtro-txt" type="search" placeholder="autor, título, ano"></label>
     </div>
   </div>
+  <p class="mapa-instrucao">Arraste para mover · role ou pince para zoom · clique numa obra para ver detalhes · clique duplo para expandir</p>
   <div class="mapa-corpo">
     <div id="mapa-tela" class="mapa-tela">
       <canvas id="mapa-canvas" tabindex="0" role="img" aria-label="Mapa de citações"></canvas>
       <div id="mapa-dica" class="mapa-dica" hidden></div>
       <div id="mapa-legenda" class="mapa-legenda"></div>
-      <p class="mapa-instrucao">Arraste para mover · role ou pince para zoom · clique numa obra para ver detalhes · clique duplo para expandir</p>
     </div>
     <aside class="mapa-lateral" aria-label="Detalhes e listas">
       <div id="mapa-detalhe" class="mapa-detalhe" aria-live="polite"></div>
