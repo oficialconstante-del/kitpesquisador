@@ -1317,3 +1317,12 @@ html.est-aberto { overflow: hidden; }
 :root[data-tema="escuro"] .mapa-dica-rota { color: #e0b75a; }
 .mapa-st { display: inline-block; margin-left: 0.2rem; padding: 0.05rem 0.45rem; border-radius: 999px; background: var(--cor-azul-claro); color: var(--cor-primaria-escura); font-size: 0.72rem; font-weight: 600; white-space: nowrap; }
 .mapa-ctl select { max-width: 15rem; }
+/* Legenda abaixo do mapa (não cobre as obras); o título mostra ou oculta os itens. */
+.mapa-esquerda { min-width: 0; }
+.mapa-legenda, .mapa-legenda:hover, .mapa-legenda:focus-within { position: static; max-width: none; max-height: none; overflow: visible; margin-top: 0.5rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.9rem; background: var(--cor-fundo-suave); transition: none; }
+.mapa-legenda-titulo { width: auto; margin: 0; }
+.mapa-legenda ul { display: flex; flex-wrap: wrap; gap: 0.15rem 0.5rem; }
+.mapa-legenda-item { width: auto; grid-template-columns: auto auto auto; }
+.mapa-legenda-nome { white-space: normal; overflow: visible; }
+.mapa-legenda-ligas { margin: 0; }
+@media (max-width: 40rem) { .mapa-legenda { max-width: none; } }
