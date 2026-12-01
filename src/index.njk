@@ -158,9 +158,10 @@ scripts:
 <h2 id="titulo-resultados" class="so-leitor-de-tela">Resultados da busca</h2>
 <div id="barra-resultados" class="barra-resultados" hidden>
   <div class="barra-resultados-campos">
-    <div class="campo-inline">
+    <div class="campo-inline criterios-bloco">
       <label for="ordem-resultados">Classificar por</label>
-      <select id="ordem-resultados">
+      <div id="criterios" class="criterios">
+      <select id="ordem-resultados" class="criterio">
         <option value="relevancia">Relevância (ordem das bases)</option>
         <option value="citacoes">Nº de citações</option>
         <option value="citano">Citações por ano</option>
@@ -175,6 +176,8 @@ scripts:
         <option value="aberto">Acesso aberto primeiro</option>
         <option value="doi">Com DOI primeiro</option>
       </select>
+      </div>
+      <button type="button" id="criterio-mais" class="botao-link">+ Adicionar critério de desempate</button>
     </div>
     <div class="campo-inline">
       <label for="por-pagina">Resultados por página</label>
