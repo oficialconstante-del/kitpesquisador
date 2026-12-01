@@ -6,7 +6,7 @@
   "scripts": {
     "start": "eleventy --serve",
     "build": "eleventy",
-    "test": "node tests/test-ferramentas.js && node tests/test-buscador.js && node tests/test-pesquisa.js && node tests/test-fontes-extras.js && node tests/test-pdf.js"
+    "test": "node tests/test-ferramentas.js && node tests/test-buscador.js && node tests/test-pesquisa.js && node tests/test-fontes-extras.js && node tests/test-pdf.js && node tests/test-mapa.js"
   },
   "dependencies": {
     "@tesseract.js-data/eng": "^1.0.0",
