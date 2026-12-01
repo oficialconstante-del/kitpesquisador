@@ -1140,3 +1140,19 @@ html.est-aberto { overflow: hidden; }
 .resultado-metricas dd { margin: 0; font-size: 1.15rem; font-weight: 700; color: var(--cor-primaria-escura); font-variant-numeric: tabular-nums; }
 .resultado-metricas-nota { margin: var(--espaco-2) 0 0; font-size: 0.76rem; color: var(--cor-texto-suave); }
 @media (max-width: 52rem) { .resultado { grid-template-columns: 1fr; } .resultado-metricas dl { grid-template-columns: repeat(3, 1fr); } }
+
+/* ---- Barra de classificação e quantidade por página ---- */
+.barra-resultados { margin: var(--espaco-3) 0 0; padding: var(--espaco-2) var(--espaco-3); border: 1px solid var(--cor-borda); border-radius: var(--raio-pequeno); background: var(--cor-superficie); font-family: var(--fonte-interface); }
+.barra-resultados-campos { display: flex; flex-wrap: wrap; gap: var(--espaco-2) var(--espaco-4); align-items: end; }
+.campo-inline { display: flex; flex-direction: column; gap: 0.2rem; }
+.campo-inline label { font-size: 0.82rem; font-weight: 600; color: var(--cor-texto-suave); margin: 0; }
+.campo-inline select { min-width: 14rem; }
+.faixa-exibida { margin: var(--espaco-2) 0 0; font-size: 0.88rem; color: var(--cor-texto-suave); }
+#ordem-nota { margin-top: var(--espaco-1); }
+.barra-resultados select {
+  font-family: var(--fonte-interface); font-size: 0.95rem; color: var(--cor-texto); background: var(--cor-superficie);
+  border: 1px solid var(--cor-linha-campo); border-radius: var(--raio-pequeno); padding: 0.35rem var(--espaco-3); min-height: 2.4rem;
+}
+.barra-resultados select:hover { border-color: var(--cor-primaria); }
+.barra-resultados select:focus { outline: none; border-color: var(--cor-primaria); box-shadow: 0 0 0 3px color-mix(in srgb, var(--cor-foco) 28%, transparent); }
+.barra-resultados label { color: var(--cor-primaria-escura); }
