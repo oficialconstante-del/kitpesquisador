@@ -127,27 +127,6 @@ scripts:
   </div>
 </form>
 
-<section id="lote-doi" class="cartao lote-doi">
-  <h2 class="titulo-filtros"><button type="button" class="acordeao-botao" id="lote-doi-b" aria-expanded="false" aria-controls="lote-doi-painel">Buscar por lista de DOIs</button></h2>
-  <div id="lote-doi-painel" role="region" aria-labelledby="lote-doi-b" hidden>
-    <p class="nota-ajuda">Cole um DOI por linha (puro ou em link). Os dados vêm do OpenAlex e do Crossref, direto do seu navegador, e você exporta tudo de uma vez.</p>
-    <label for="doi-lista" class="so-leitor-de-tela">Lista de DOIs, um por linha</label>
-    <textarea id="doi-lista" rows="6" placeholder="10.1590/s0102-69092004000100002&#10;https://doi.org/10.1038/nature14539"></textarea>
-    <div class="acoes">
-      <button type="button" id="doi-consultar" class="botao botao-pequeno">Consultar DOIs</button>
-      <button type="button" id="doi-limpar" class="botao botao-secundario botao-pequeno">Limpar</button>
-    </div>
-    <p id="doi-status" class="mensagem" role="status" aria-live="polite" hidden></p>
-    <div id="doi-exportar" class="lote-botoes" hidden>
-      <button type="button" class="botao botao-secundario botao-pequeno" data-doi-exp="bib">Baixar .bib</button>
-      <button type="button" class="botao botao-secundario botao-pequeno" data-doi-exp="ris">Baixar .ris</button>
-      <button type="button" class="botao botao-secundario botao-pequeno" data-doi-exp="abnt">Baixar ABNT (.txt)</button>
-      <button type="button" class="botao botao-secundario botao-pequeno" data-doi-exp="copiar">Copiar ABNT</button>
-      <button type="button" class="botao botao-secundario botao-pequeno" data-doi-exp="lista">Adicionar à lista</button>
-    </div>
-    <ol id="doi-resultados" class="lista-doi"></ol>
-  </div>
-</section>
 <noscript><p class="mensagem alerta">O buscador precisa de JavaScript. Ative-o no navegador para pesquisar.</p></noscript>
 
 <div id="progresso" class="progresso" hidden>
@@ -158,26 +137,33 @@ scripts:
 <h2 id="titulo-resultados" class="so-leitor-de-tela">Resultados da busca</h2>
 <div id="barra-resultados" class="barra-resultados" hidden>
   <div class="barra-resultados-campos">
-    <div class="campo-inline criterios-bloco">
-      <label for="ordem-resultados">Classificar por</label>
-      <div id="criterios" class="criterios">
-      <select id="ordem-resultados" class="criterio">
-        <option value="relevancia">Relevância (ordem das bases)</option>
-        <option value="citacoes">Nº de citações</option>
-        <option value="citano">Citações por ano</option>
-        <option value="recentes">Ano: mais recentes</option>
-        <option value="antigas">Ano: mais antigas</option>
-        <option value="autor">Autor (A–Z)</option>
-        <option value="titulo">Título (A–Z)</option>
-        <option value="formato">Formato: PDF, livro, HTML</option>
-        <option value="tipo">Tipo de texto (artigo, livro, tese…)</option>
-        <option value="haut">Índice h do 1º autor (OpenAlex)</option>
-        <option value="gaut">Índice g do 1º autor (OpenAlex)</option>
-        <option value="aberto">Acesso aberto primeiro</option>
-        <option value="doi">Com DOI primeiro</option>
-      </select>
+    <div class="ordem-bloco" role="group" aria-labelledby="ordem-titulo">
+      <div class="ordem-topo">
+        <span id="ordem-titulo" class="ordem-titulo">Classificar por</span>
+        <button type="button" class="chip-ordem" data-ordem="relevancia" aria-pressed="true">Relevância (ordem das bases)</button>
       </div>
-      <button type="button" id="criterio-mais" class="botao-link">+ Adicionar critério de desempate</button>
+      <p class="ordem-dica">Clique em um ou mais critérios. A ordem dos cliques define a prioridade: cada critério desempata o anterior. Clique de novo para remover.</p>
+      <div id="criterios" class="ordem-grupos">
+        <div class="ordem-grupo"><span class="ordem-grupo-rotulo">Impacto</span>
+          <button type="button" class="chip-ordem" data-ordem="citacoes" aria-pressed="false">Nº de citações</button>
+          <button type="button" class="chip-ordem" data-ordem="citano" aria-pressed="false">Citações por ano</button>
+          <button type="button" class="chip-ordem" data-ordem="haut" aria-pressed="false">Índice h do 1º autor</button>
+          <button type="button" class="chip-ordem" data-ordem="gaut" aria-pressed="false">Índice g do 1º autor</button>
+        </div>
+        <div class="ordem-grupo"><span class="ordem-grupo-rotulo">Data e ordem alfabética</span>
+          <button type="button" class="chip-ordem" data-ordem="recentes" aria-pressed="false">Ano: mais recentes</button>
+          <button type="button" class="chip-ordem" data-ordem="antigas" aria-pressed="false">Ano: mais antigas</button>
+          <button type="button" class="chip-ordem" data-ordem="autor" aria-pressed="false">Autor (A–Z)</button>
+          <button type="button" class="chip-ordem" data-ordem="titulo" aria-pressed="false">Título (A–Z)</button>
+        </div>
+        <div class="ordem-grupo"><span class="ordem-grupo-rotulo">Tipo e acesso</span>
+          <button type="button" class="chip-ordem" data-ordem="tipo" aria-pressed="false">Tipo de texto</button>
+          <button type="button" class="chip-ordem" data-ordem="formato" aria-pressed="false">Formato (PDF, livro, HTML)</button>
+          <button type="button" class="chip-ordem" data-ordem="aberto" aria-pressed="false">Acesso aberto primeiro</button>
+          <button type="button" class="chip-ordem" data-ordem="doi" aria-pressed="false">Com DOI primeiro</button>
+        </div>
+      </div>
+      <p id="ordem-resumo" class="ordem-resumo" aria-live="polite"></p>
     </div>
     <div class="campo-inline">
       <label for="por-pagina">Resultados por página</label>
