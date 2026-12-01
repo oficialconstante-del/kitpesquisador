@@ -461,6 +461,178 @@
     }
     return { bytes: await doc.save({ useObjectStreams: true }), trocadas, total: lista.length, ganho };
   }
+  // ===================== Buscar no PDF por significado (IA local) =====================
+  // O texto do PDF é lido com o PDF.js, dividido em trechos (~150 palavras), e cada trecho vira um vetor de significado
+  // calculado no navegador pelo modelo multilíngue E5 (/js/ia-worker.js). A pergunta do usuário vira outro vetor, e os
+  // trechos mais próximos aparecem com a página. Nada do PDF sai do computador; só o modelo é baixado, uma vez.
+  const LIMITE_TRECHOS = 2500;
+  let iaTrab = null, iaSeq = 0;
+  const iaPend = new Map();
+  function iaEnviar(textos, aoMsg) {
+    if (!iaTrab) {
+      iaTrab = new Worker("/js/ia-worker.js", { type: "module" });
+      iaTrab.addEventListener("message", (ev) => {
+        const m = ev.data || {}, p = iaPend.get(m.id);
+        if (!p) return;
+        if (p.aoMsg) p.aoMsg(m);
+        if (m.tipo === "fim") { iaPend.delete(m.id); p.ok(m.vetores); }
+        else if (m.tipo === "erro") { iaPend.delete(m.id); p.no(new Error(m.msg)); }
+      });
+      iaTrab.addEventListener("error", () => iaParar(new Error("Não foi possível carregar o modelo de IA. Verifique a conexão e tente de novo.")));
+    }
+    const id = ++iaSeq;
+    return new Promise((ok, no) => { iaPend.set(id, { ok, no, aoMsg }); iaTrab.postMessage({ id, textos }); });
+  }
+  function iaParar(erro) {
+    if (iaTrab) iaTrab.terminate();
+    iaTrab = null;
+    const e = erro || new Error("cancelado");
+    for (const p of iaPend.values()) p.no(e);
+    iaPend.clear();
+  }
+  const rotuloDisp = (d) => (d === "webgpu" ? "placa de vídeo (WebGPU)" : "processador");
+
+  // Texto de uma página, com quebra de linha onde o PDF indica linha nova (para a hifenização ser desfeita depois).
+  async function textoPagina(doc, n) {
+    const pag = await doc.getPage(n), tc = await pag.getTextContent();
+    let s = "", y = null;
+    for (const it of tc.items) {
+      if (typeof it.str !== "string") continue;
+      const yy = it.transform[5];
+      if (y !== null && Math.abs(yy - y) > 3 && !/\s$/.test(s)) s += "\n";
+      s += it.str; y = yy;
+      if (it.hasEOL) { s += "\n"; y = null; }
+    }
+    pag.cleanup();
+    return s;
+  }
+
+  const semAtivo = (a, sem) => S.id === "semantica" && S.arq[0] === a && a.sem === sem;
+  async function indexarSem() {
+    const a = S.arq[0];
+    if (!a || (a.sem && (a.sem.fase === "lendo" || a.sem.fase === "indexando"))) return;
+    let paginas = seq(1, a.paginas);
+    if (String(S.o.faixa || "").trim()) {
+      const r = N.intervalos(S.o.faixa, a.paginas);
+      if (r.erro) { E.mensagem(r.erro, true); return; }
+      paginas = r.paginas.map((i) => i + 1);
+    }
+    const sem = a.sem = { fase: "lendo", pct: 0, msg: "Lendo o texto do PDF…", trechos: [], vetores: [], semTexto: 0, disp: "", faixa: String(S.o.faixa || "").trim(), paginas: paginas.length };
+    S.o.resultados = null; E.mensagem("");
+    const redesenhar = (() => { let t = 0; return (forca) => { const agora = Date.now(); if (forca || agora - t > 250) { t = agora; if (semAtivo(a, sem)) E.atualizarPalco(); } }; })();
+    redesenhar(true);
+    try {
+      const doc = await E.docDe(a), textos = [];
+      for (let k = 0; k < paginas.length; k++) {
+        if (sem.fase === "cancelado") return;
+        const t = await textoPagina(doc, paginas[k]);
+        if (t.replace(/\s/g, "").length < 20) sem.semTexto++;
+        textos.push({ p: paginas[k], texto: t });
+        sem.pct = Math.round(((k + 1) / paginas.length) * 8); sem.msg = `Lendo a página ${paginas[k]} (${k + 1} de ${paginas.length})…`; redesenhar();
+      }
+      sem.trechos = N.dividirEmTrechos(textos, { palavras: 150, sobre: 30 });
+      if (!sem.trechos.length) throw new Error("Este PDF não tem texto selecionável (parece escaneado). Use antes a ferramenta OCR PDF e tente de novo.");
+      if (sem.trechos.length > LIMITE_TRECHOS) throw new Error(`Este PDF gera ${sem.trechos.length} trechos, mais que o limite de ${LIMITE_TRECHOS} por vez. Informe um intervalo menor em "Páginas a indexar" (por exemplo 1-200).`);
+      sem.fase = "indexando"; sem.msg = "Carregando o modelo de IA…"; redesenhar(true);
+      const arquivos = new Map();
+      sem.vetores = await iaEnviar(sem.trechos.map((x) => "passage: " + x.t), (m) => {
+        if (m.tipo === "download") {
+          const d = m.p || {};
+          if (d.file && d.total) arquivos.set(d.file, [d.loaded || 0, d.total]);
+          let x = 0, y = 0; for (const [u, v] of arquivos.values()) { x += u; y += v; }
+          if (y) { sem.pct = 8 + Math.round((x / y) * 27); sem.msg = `Baixando o modelo de IA: ${Math.round(x / 1048576)} de ${Math.round(y / 1048576)} MB (só na primeira vez)…`; }
+        } else if (m.tipo === "pronto") { sem.disp = m.dispositivo; sem.pct = 35; sem.msg = `Modelo pronto (${rotuloDisp(m.dispositivo)}). Indexando os trechos…`; }
+        else if (m.tipo === "progresso") { sem.pct = 35 + Math.round((m.feito / m.total) * 65); sem.msg = `Indexando: ${m.feito} de ${m.total} trechos (${rotuloDisp(sem.disp)})…`; }
+        redesenhar();
+      });
+      sem.fase = "pronto"; sem.pct = 100; sem.msg = "";
+    } catch (e) {
+      if (sem.fase === "cancelado") return;
+      a.sem = null; if (S.id === "semantica" && S.arq[0] === a) E.mensagem(e.message, true);
+    }
+    if (S.id === "semantica" && S.arq[0] === a) { E.atualizarPalco(); E.atualizarResumo(); }
+  }
+  function cancelarSem() {
+    const a = S.arq[0];
+    if (a && a.sem) a.sem.fase = "cancelado";
+    if (a) a.sem = null;
+    iaParar(); E.mensagem(""); E.atualizarPalco(); E.atualizarResumo();
+  }
+  async function buscarSem() {
+    const a = S.arq[0], o = S.o, q = String(o.consulta || "").trim();
+    if (!a || !a.sem || a.sem.fase !== "pronto" || !q) return;
+    const sem = a.sem; o.buscando = true; E.mensagem(""); E.atualizarPalco();
+    try {
+      const [vq] = await iaEnviar(["query: " + q]);
+      if (a.sem !== sem) return;
+      o.resultados = N.classificar(vq, sem.vetores, o.qtd || 10).map((r) => ({ p: sem.trechos[r.i].p, t: sem.trechos[r.i].t, s: r.s }));
+      o.consultaFeita = q;
+    } catch (e) { if (e.message !== "cancelado") E.mensagem(e.message, true); }
+    o.buscando = false;
+    if (S.id === "semantica" && S.arq[0] === a) { E.atualizarPalco(); E.atualizarResumo(); }
+  }
+  // Texto com as palavras da pergunta (4+ letras) em destaque.
+  function comDestaque(texto, q) {
+    const span = el("span", "est-sem-txt"), termos = [...new Set(String(q).toLowerCase().match(/\p{L}{4,}/gu) || [])];
+    if (!termos.length) { span.textContent = texto; return span; }
+    const re = new RegExp("(" + termos.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")", "giu");
+    texto.split(re).forEach((parte, i) => { if (i % 2) span.appendChild(el("mark", "", parte)); else if (parte) span.appendChild(document.createTextNode(parte)); });
+    return span;
+  }
+  function palcoSemantica() {
+    const o = S.o, a = S.arq[0], sem = a.sem, w = el("div", "est-sem"), p = E.palco;
+    w.appendChild(el("p", "est-comp-arq", `${a.file.name} (${pl(a.paginas, "pág.", "págs.")})`));
+    if (!sem) {
+      w.appendChild(el("p", "est-aviso est-neutro", "Para buscar por significado, o site primeiro cria um índice do texto deste PDF com um modelo de IA que roda no seu navegador. Na primeira vez o modelo é baixado (de 120 a 240 MB) e fica salvo; o seu PDF não sai do computador."));
+      w.appendChild(txtBtn("🧠 Indexar o PDF", indexarSem, ""));
+    } else if (sem.fase !== "pronto") {
+      const pr = el("progress", "est-sem-prog"); pr.max = 100; pr.value = sem.pct; pr.setAttribute("aria-label", "Progresso da indexação");
+      w.append(pr, el("p", "est-comp-res", sem.msg), txtBtn("Parar", cancelarSem, "est-b-sec"));
+    } else {
+      const info = `${pl(sem.trechos.length, "trecho indexado", "trechos indexados")} em ${pl(sem.paginas, "página", "páginas")}${sem.disp ? ` · ${rotuloDisp(sem.disp)}` : ""}.`;
+      w.appendChild(el("p", "est-dica", info + (sem.semTexto ? ` ${pl(sem.semTexto, "página sem texto selecionável foi ignorada", "páginas sem texto selecionável foram ignoradas")} (use o OCR para incluí-las).` : "")));
+      const f = el("form", "est-sem-form"), inp = el("input"); inp.type = "search"; inp.maxLength = 300; inp.value = o.consulta || ""; inp.setAttribute("aria-label", "Pergunta ou tema da busca");
+      inp.placeholder = "Ex.: o que o autor diz sobre a divinização dos reis?";
+      inp.addEventListener("input", () => { o.consulta = inp.value; });
+      const b = el("button", "est-b", o.buscando ? "Buscando…" : "Buscar"); b.type = "submit"; b.disabled = !!o.buscando;
+      f.append(inp, b); f.addEventListener("submit", (e) => { e.preventDefault(); o.consulta = inp.value; buscarSem(); });
+      w.appendChild(f);
+      const novo = el("div", "est-sem-ac"); novo.append(txtBtn("Indexar de novo", () => { a.sem = null; o.resultados = null; E.atualizarPalco(); E.atualizarResumo(); }, "est-b-sec")); w.appendChild(novo);
+      if (o.resultados) {
+        if (!o.resultados.length) w.appendChild(el("p", "est-aviso est-neutro", "Nada encontrado."));
+        else {
+          w.appendChild(el("p", "est-comp-res", `${pl(o.resultados.length, "trecho mais próximo", "trechos mais próximos")} de “${o.consultaFeita}”`));
+          const ul = el("ol", "est-sem-lista");
+          o.resultados.forEach((r) => {
+            const li = el("li", "est-sem-res"), cab = el("div", "est-sem-cab");
+            cab.append(el("strong", "", `pág. ${r.p}`), el("span", "est-sem-pts", `similaridade ${r.s.toFixed(2).replace(".", ",")}`));
+            li.append(cab, comDestaque(r.t, o.consultaFeita)); ul.appendChild(li);
+          });
+          w.appendChild(ul);
+          w.appendChild(el("p", "est-dica", "Os valores de similaridade do modelo ficam, em geral, entre 0,70 e 0,90: compare-os entre si, não com uma nota de corte. Confira sempre o trecho na página do PDF antes de citar."));
+        }
+      }
+    }
+    p.replaceChildren(w);
+  }
+  FERR.semantica = {
+    aceita: "pdf", estagio: "custom", palco: palcoSemantica, rotulo: "Baixar resultados (.md)",
+    padrao: () => ({ consulta: "", resultados: null, consultaFeita: "", buscando: false, qtd: 10, faixa: "" }),
+    opcoes: () => dica("Pergunte em português, inglês ou espanhol e veja os trechos do PDF que tratam do assunto, mesmo quando não usam as mesmas palavras. Serve para PDFs com texto selecionável; escaneados precisam passar antes pelo OCR.")
+      + campo("Quantidade de resultados", seg("qtd", [["5", "5"], ["10", "10"], ["20", "20"]]))
+      + campo("Páginas a indexar", `<input type="text" data-k="faixa" value="${esc(S.o.faixa || "")}" maxlength="60" placeholder="todas (ou 1-80, 95)">`, "Para livros grandes, indexe por partes. Vale na próxima indexação."),
+    aoMudar: () => false,
+    resumo: () => { const a = S.arq[0], sem = a && a.sem; return !sem ? "Indexe o PDF para buscar." : sem.fase !== "pronto" ? "Indexando…" : S.o.resultados ? `${pl(S.o.resultados.length, "resultado", "resultados")} para baixar.` : "Digite uma pergunta e clique em Buscar."; },
+    valido: () => (!S.o.resultados || !S.o.resultados.length ? "Faça uma busca antes de baixar os resultados." : ""),
+    async executar() {
+      const o = S.o, nome = S.arq[0].file.name;
+      let md = `# Busca por significado em ${nome}\n\n**Pergunta:** ${o.consultaFeita}\n\n`;
+      o.resultados.forEach((r, i) => { md += `## ${i + 1}. página ${r.p}\n\n> ${r.t}\n\n(${nome}, p. ${r.p}; similaridade ${r.s.toFixed(2)})\n\n`; });
+      md += `---\nGerado por busca semântica (modelo multilíngue E5) no Kit Pesquisador. Confira cada trecho na página do PDF antes de citar.\n`;
+      return [{ nome: `busca-${base()}.md`, dados: utf8(md), mime: "text/markdown" }];
+    },
+  };
+
   FERR.comprimir = {
     aceita: "pdf", estagio: "previa", rotulo: "Comprimir PDF",
     padrao: () => ({ nivel: "medio" }),
