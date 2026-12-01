@@ -51,9 +51,9 @@ scripts:
     </div>
     <fieldset class="mapa-bases">
       <legend>Bases</legend>
-      <label class="marcador"><input type="checkbox" checked disabled> OpenAlex</label>
-      <label class="marcador"><input id="mapa-crossref" type="checkbox" checked> Crossref</label>
-      <label class="marcador"><input id="mapa-semantic" type="checkbox" checked> Semantic Scholar</label>
+      <label class="marcador"><input type="checkbox" checked disabled> OpenAlex <span id="mapa-st-openalex" class="mapa-st" hidden></span></label>
+      <label class="marcador"><input id="mapa-crossref" type="checkbox" checked> Crossref <span id="mapa-st-crossref" class="mapa-st" hidden></span></label>
+      <label class="marcador"><input id="mapa-semantic" type="checkbox" checked> Semantic Scholar <span id="mapa-st-semantic" class="mapa-st" aria-live="polite" hidden></span></label>
     </fieldset>
   </div>
   <p class="nota-ajuda">A 1ª geração traz toda a bibliografia encontrada e até 300 obras que citam a obra (as mais citadas). Da 2ª geração em diante entram as obras mais ligadas à geração anterior.</p>
@@ -89,7 +89,18 @@ scripts:
       <select id="mapa-ligacoes">
         <option value="citacoes">Citações diretas</option>
         <option value="similaridade">Afinidade</option>
+        <option value="semantica" disabled>Similaridade semântica (SPECTER2)</option>
         <option value="nenhuma">Ocultar</option>
+      </select>
+    </label>
+    <label class="mapa-ctl" id="mapa-limiar-rotulo" hidden>Limiar
+      <select id="mapa-limiar">
+        <option value="0.78">0,78</option>
+        <option value="0.8">0,80</option>
+        <option value="0.82" selected>0,82</option>
+        <option value="0.85">0,85</option>
+        <option value="0.88">0,88</option>
+        <option value="0.9">0,90</option>
       </select>
     </label>
     <div class="mapa-zoom" role="group" aria-label="Zoom">
@@ -168,10 +179,13 @@ scripts:
     <li><strong>Rede de relações</strong> aproxima obras parecidas, como no Connected Papers: obras que citam as mesmas fontes (acoplamento bibliográfico) ou que são citadas juntas (cocitação) ficam perto, mesmo sem citar uma à outra.</li>
     <li><strong>Linha do tempo</strong> põe o ano no eixo horizontal e as citações no vertical, como no Litmaps. <strong>Gerações</strong> mostra uma coluna por geração, da 3ª para trás à 3ª para frente.</li>
     <li><strong>Cores</strong> seguem o agrupamento escolhido. Em “Relação”, cada cor é um grupo de obras afins, nomeado pelo tópico mais comum no OpenAlex. Clique num item da legenda para ocultar ou mostrar o grupo.</li>
+    <li><strong>Similaridade semântica (SPECTER2).</strong> Depois que o mapa aparece, o site pede ao Semantic Scholar um vetor que resume o título e o resumo de cada obra e mede a proximidade de assunto entre elas. Isso aproxima no mapa obras do mesmo tema mesmo quando não se citam, o que ajuda quando a bibliografia registrada é pequena. Em “Ligações”, a opção “Similaridade semântica” mostra esses pares com linhas tracejadas, a partir do limiar escolhido.</li>
+    <li>Ao passar o mouse sobre uma obra, o <strong>caminho de citações até a obra central</strong> fica em dourado.</li>
     <li>Ao selecionar uma obra, as linhas <span style="color:#2f6db5;font-weight:600">azuis</span> levam ao que ela citou e as <span style="color:#c2553a;font-weight:600">vermelhas</span> vêm de quem a citou.</li>
   </ul>
   <h2>Perguntas frequentes</h2>
   <details><summary>De onde vêm os dados?</summary><p>Do <a href="https://openalex.org" rel="noopener noreferrer">OpenAlex</a> (referências, citações, tópicos e as gerações seguintes), do <a href="https://www.crossref.org" rel="noopener noreferrer">Crossref</a> (a lista de referências depositada pela editora, inclusive as que não têm DOI) e do <a href="https://www.semanticscholar.org" rel="noopener noreferrer">Semantic Scholar</a> (referências e citações que faltam nas outras bases). As obras repetidas são unidas pelo DOI ou pelo título e ano.</p></details>
+  <details><summary>O que é a similaridade semântica (SPECTER2)?</summary><p>O SPECTER2 é um modelo do Semantic Scholar que transforma o título e o resumo de um artigo em um vetor numérico; artigos sobre o mesmo assunto têm vetores parecidos. O mapa calcula, no seu navegador, a similaridade de cosseno entre esses vetores (de 0 a 1) e usa o resultado como mais uma força de atração, ao lado das citações diretas, do acoplamento bibliográfico e da cocitação. Não substitui as citações: indica afinidade de tema, não vínculo documentado. Se o Semantic Scholar estiver no limite de uso ou não tiver o vetor de uma obra, o mapa segue só com as citações.</p></details>
   <details><summary>Por que a bibliografia aparece incompleta?</summary><p>As bases só registram as referências que as editoras depositam. Livros, obras antigas e revistas sem DOI costumam ter pouca ou nenhuma referência registrada. Nesses casos, a lista “Citou” mostra o que foi encontrado, e a aba “Citada por” costuma ser mais completa.</p></details>
   <details><summary>O que são as gerações?</summary><p>A 1ª geração para trás é a bibliografia da obra; a 2ª é a bibliografia dessa bibliografia (as obras mais citadas por ela), e assim por diante. A 1ª geração para frente são as obras que citam a obra central; a 2ª, as que citam essas obras. Para o mapa continuar legível, da 2ª geração em diante entram só as obras mais ligadas à geração anterior.</p></details>
   <details><summary>O que fazem “Expandir” e “Centralizar”?</summary><p>“Expandir” (ou clique duplo no círculo) acrescenta as referências e as citações de uma obra ao mapa atual. “Centralizar” gera um novo mapa com aquela obra no centro.</p></details>
