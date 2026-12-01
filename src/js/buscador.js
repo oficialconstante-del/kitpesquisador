@@ -1578,42 +1578,35 @@ if (typeof document !== "undefined") {
     let carregados = [];
     let ultimaBusca = { p: null, total: 0 };
     let pagLocal = 1;
-    const selOrdem = $("ordem-resultados"), caixaCriterios = $("criterios"), btnMaisCriterio = $("criterio-mais"), selPorPag = $("por-pagina"), barraRes = $("barra-resultados");
+    const selPorPag = $("por-pagina"), barraRes = $("barra-resultados");
     const navLocal = $("paginacao-local"), faixaExibida = $("faixa-exibida"), notaOrdem = $("ordem-nota");
     const LS_POR_PAG = "kp_por_pagina";
     try { const v = localStorage.getItem(LS_POR_PAG); if (v && selPorPag.querySelector(`option[value="${v}"]`)) selPorPag.value = v; } catch (e) { /* ok */ }
-    const MAX_CRITERIOS = 4;
-    const criterios = () => Array.from(caixaCriterios.querySelectorAll("select.criterio")).map((x) => x.value);
-    const precisaAutores = () => criterios().some((k) => k === "haut" || k === "gaut");
+    // Classificação por botões: a ordem dos cliques é a prioridade; sem seleção vale a relevância (ordem das bases).
+    const chipsOrdem = Array.from($("criterios").parentNode.querySelectorAll("[data-ordem]"));
+    const NOMES_ORDEM = Object.fromEntries(chipsOrdem.map((c) => [c.dataset.ordem, c.textContent.trim()]));
+    const resumoOrdem = $("ordem-resumo");
+    let ordemSel = [];
+    const criterios = () => (ordemSel.length ? ordemSel : ["relevancia"]);
+    const precisaAutores = () => ordemSel.some((k) => k === "haut" || k === "gaut");
     function atualizarCriterios() {
-      const ks = criterios();
-      btnMaisCriterio.hidden = ks.length >= MAX_CRITERIOS;
-      caixaCriterios.querySelectorAll(".criterio-linha").forEach((linha, i) => {
-        linha.querySelector("select").setAttribute("aria-label", `Critério ${i + 2} (desempate)`);
-        linha.querySelector("button").setAttribute("aria-label", `Remover o critério ${i + 2}`);
+      chipsOrdem.forEach((c) => {
+        const k = c.dataset.ordem, i = ordemSel.indexOf(k);
+        const ativo = k === "relevancia" ? !ordemSel.length : i >= 0;
+        c.setAttribute("aria-pressed", ativo ? "true" : "false");
+        c.querySelector(".chip-num")?.remove();
+        if (i >= 0) { const n = document.createElement("span"); n.className = "chip-num"; n.setAttribute("aria-label", `prioridade ${i + 1}`); n.textContent = String(i + 1); c.prepend(n); }
       });
-      const iRel = ks.indexOf("relevancia");
-      if (iRel >= 0 && iRel < ks.length - 1) {
-        notaOrdem.textContent = "A relevância não tem empates (cada obra tem uma posição só), então os critérios depois dela não mudam a ordem. Coloque a relevância por último para usá-la como desempate.";
-        notaOrdem.hidden = false;
-      }
+      resumoOrdem.textContent = ordemSel.length ? `Ordem aplicada: ${ordemSel.map((k) => NOMES_ORDEM[k]).join(" → ")}. Os empates restantes seguem a relevância.` : "";
     }
-    function adicionarCriterio() {
-      const usados = criterios();
-      const linha = el("span", "criterio-linha");
-      const sel = selOrdem.cloneNode(true);
-      sel.removeAttribute("id");
-      sel.value = Array.from(sel.options).map((o) => o.value).find((v) => !usados.includes(v)) || "relevancia";
-      const rem = el("button", "criterio-remover", "×");
-      rem.type = "button";
-      rem.addEventListener("click", () => { linha.remove(); atualizarCriterios(); reordenar(); btnMaisCriterio.focus(); });
-      linha.append(el("span", "criterio-sep", "depois"), sel, rem);
-      caixaCriterios.appendChild(linha);
-      atualizarCriterios();
-      sel.focus();
+    $("criterios").parentNode.addEventListener("click", (ev) => {
+      const c = ev.target.closest("[data-ordem]"); if (!c) return;
+      const k = c.dataset.ordem;
+      if (k === "relevancia") ordemSel = [];
+      else if (ordemSel.includes(k)) ordemSel = ordemSel.filter((x) => x !== k);
+      else { const par = k === "recentes" ? "antigas" : k === "antigas" ? "recentes" : null; ordemSel = ordemSel.filter((x) => x !== par).concat(k); }
       reordenar();
-    }
-    btnMaisCriterio.addEventListener("click", adicionarCriterio);
+    });
     const porPagina = () => (selPorPag.value === "todos" ? Infinity : parseInt(selPorPag.value, 10) || POR_PAGINA);
 
     function desenharResultados(rs, total) {
@@ -1621,7 +1614,7 @@ if (typeof document !== "undefined") {
       ultimaBusca.total = total || rs.length;
       pagLocal = 1;
       barraRes.hidden = !rs.length;
-      if (precisaAutores()) carregarIndicesAutores(criterios().includes("gaut")).then(() => { atualizarCriterios(); renderizar(); });
+      if (precisaAutores()) carregarIndicesAutores(criterios().includes("gaut")).then(renderizar);
       else renderizar();
     }
 
@@ -1656,12 +1649,11 @@ if (typeof document !== "undefined") {
     async function reordenar() {
       pagLocal = 1;
       notaOrdem.hidden = true;
-      if (precisaAutores()) await carregarIndicesAutores(criterios().includes("gaut"));
       atualizarCriterios();
+      if (precisaAutores()) await carregarIndicesAutores(criterios().includes("gaut"));
       if (carregados.length) renderizar();
       if (window.kpEvento) window.kpEvento("busca-ordem-" + criterios().join("+"));
     }
-    caixaCriterios.addEventListener("change", (e) => { if (e.target.matches("select.criterio")) reordenar(); });
 
     selPorPag.addEventListener("change", () => {
       try { localStorage.setItem(LS_POR_PAG, selPorPag.value); } catch (e) { /* ok */ }
