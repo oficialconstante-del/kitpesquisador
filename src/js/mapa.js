@@ -1217,35 +1217,9 @@ if (typeof document !== "undefined") {
     }
 
     /* ----- Nível 3: modelo multilíngue E5 rodando no navegador (sob demanda) ----- */
-    // O modelo (Xenova/multilingual-e5-small, quantizado, ~115 MB) só é baixado quando o visitante clica no botão;
-    // o Transformers.js guarda os arquivos no Cache Storage do navegador. A inferência roda num Web Worker criado a partir
-    // de um Blob, para não travar a animação do mapa nem exigir arquivos extras no servidor.
-    const CODIGO_IA = [
-      "let extrator = null;",
-      "self.onmessage = async (ev) => {",
-      "  const textos = ev.data.textos;",
-      "  try {",
-      "    if (!extrator) {",
-      // import() dinâmico, não "import ... from" no topo: com a política de segurança de conteúdo do site, o import estático
-      // de um módulo externo dentro de um worker de Blob é bloqueado, e o dinâmico funciona.
-      '      const T = await import("https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2");',
-      "      T.env.allowLocalModels = false;",
-      "      T.env.useBrowserCache = true;",
-      '      extrator = await T.pipeline("feature-extraction", "Xenova/multilingual-e5-small", { quantized: true, progress_callback: (p) => self.postMessage({ tipo: "download", p: p }) });',
-      "    }",
-      '    self.postMessage({ tipo: "pronto" });',
-      "    const saida = [];",
-      "    for (let i = 0; i < textos.length; i += 8) {",
-      "      const lote = textos.slice(i, i + 8);",
-      '      const t = await extrator(lote, { pooling: "mean", normalize: true });',
-      "      const dim = t.dims[t.dims.length - 1];",
-      "      for (let k = 0; k < lote.length; k++) saida.push(t.data.slice(k * dim, (k + 1) * dim));",
-      '      self.postMessage({ tipo: "progresso", feito: Math.min(i + 8, textos.length), total: textos.length });',
-      "    }",
-      '    self.postMessage({ tipo: "fim", vetores: saida });',
-      '  } catch (e) { self.postMessage({ tipo: "erro", msg: String((e && e.message) || e) }); }',
-      "};",
-    ].join("\n");
+    // O modelo (Xenova/multilingual-e5-small) só é baixado quando o visitante clica no botão (cerca de 120 MB no processador,
+    // 240 MB na placa de vídeo); o navegador guarda os arquivos no cache. O cálculo roda num Web Worker compartilhado com o
+    // Studio PDF (/js/ia-worker.js), que usa WebGPU quando existe e cai para o processador quando não.
     // Prefixo exigido pelos modelos E5 para textos a comparar entre si.
     const textoE5 = (n) => ("passage: " + (n.tituloDoTexto && n.textoRef ? n.textoRef : n.titulo) + ". " + String(n.resumo || "").slice(0, 1200)).trim();
     const btnIA = $("mapa-ia");
@@ -1271,13 +1245,13 @@ if (typeof document !== "undefined") {
       if (!alvo.length) { mostrar("Todas as obras do mapa já têm vetor da IA local."); return; }
       const gid = geracaoAtual;
       if (!trabalhadorIA) {
-        try { trabalhadorIA = new Worker(URL.createObjectURL(new Blob([CODIGO_IA], { type: "text/javascript" })), { type: "module" }); }
+        try { trabalhadorIA = new Worker("/js/ia-worker.js", { type: "module" }); }
         catch (e) { mostrar("Este navegador não permite rodar o modelo local.", "erro"); return; }
       }
       iaOcupada = true;
       btnIA.textContent = "Parar a IA local";
       btnIA.setAttribute("aria-pressed", "true");
-      definirProgresso(1, "Carregando o modelo E5 (cerca de 115 MB na primeira vez; depois fica salvo no navegador)…");
+      definirProgresso(1, "Carregando o modelo E5 (de 120 a 240 MB na primeira vez; depois fica salvo no navegador)…");
       const arquivos = new Map();
       const fim = (texto, tipo) => { iaOcupada = false; prog.hidden = true; btnIA.textContent = ROTULO_IA; btnIA.setAttribute("aria-pressed", "false"); mostrar(texto, tipo); atualizarStatus(); };
       trabalhadorIA.onmessage = (ev) => {
@@ -1288,7 +1262,7 @@ if (typeof document !== "undefined") {
           let a = 0, b = 0;
           for (const [x, y] of arquivos.values()) { a += x; b += y; }
           if (b) definirProgresso(Math.round((a / b) * 60), "Baixando o modelo E5: " + Math.round(a / 1048576) + " de " + Math.round(b / 1048576) + " MB…");
-        } else if (m.tipo === "pronto") definirProgresso(60, "Modelo pronto. Calculando os vetores das obras…");
+        } else if (m.tipo === "pronto") definirProgresso(60, "Modelo pronto (" + (m.dispositivo === "webgpu" ? "placa de vídeo" : "processador") + "). Calculando os vetores das obras…");
         else if (m.tipo === "progresso") definirProgresso(60 + Math.round((m.feito / m.total) * 40), "Calculando os vetores: " + m.feito + " de " + m.total + " obras…");
         else if (m.tipo === "fim") {
           if (gid === geracaoAtual) {
