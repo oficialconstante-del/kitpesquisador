@@ -1221,14 +1221,18 @@ if (typeof document !== "undefined") {
     // o Transformers.js guarda os arquivos no Cache Storage do navegador. A inferência roda num Web Worker criado a partir
     // de um Blob, para não travar a animação do mapa nem exigir arquivos extras no servidor.
     const CODIGO_IA = [
-      'import { pipeline, env } from "https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2";',
-      "env.allowLocalModels = false;",
-      "env.useBrowserCache = true;",
       "let extrator = null;",
       "self.onmessage = async (ev) => {",
       "  const textos = ev.data.textos;",
       "  try {",
-      '    if (!extrator) extrator = await pipeline("feature-extraction", "Xenova/multilingual-e5-small", { quantized: true, progress_callback: (p) => self.postMessage({ tipo: "download", p: p }) });',
+      "    if (!extrator) {",
+      // import() dinâmico, não "import ... from" no topo: com a política de segurança de conteúdo do site, o import estático
+      // de um módulo externo dentro de um worker de Blob é bloqueado, e o dinâmico funciona.
+      '      const T = await import("https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2");',
+      "      T.env.allowLocalModels = false;",
+      "      T.env.useBrowserCache = true;",
+      '      extrator = await T.pipeline("feature-extraction", "Xenova/multilingual-e5-small", { quantized: true, progress_callback: (p) => self.postMessage({ tipo: "download", p: p }) });',
+      "    }",
       '    self.postMessage({ tipo: "pronto" });',
       "    const saida = [];",
       "    for (let i = 0; i < textos.length; i += 8) {",
