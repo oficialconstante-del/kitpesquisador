@@ -10,8 +10,8 @@
 const KM = typeof module !== "undefined" && module.exports ? require("./buscador.js") : window;
 
 const SELECT_MAPA =
-  "id,doi,title,display_name,publication_year,type,cited_by_count,open_access,primary_location,authorships,biblio,referenced_works,primary_topic,best_oa_location,is_retracted";
-const CAMPOS_S2_MAPA = "paperId,title,authors,year,venue,journal,externalIds,url,citationCount,publicationTypes,isOpenAccess,openAccessPdf";
+  "id,doi,title,display_name,publication_year,type,cited_by_count,open_access,primary_location,authorships,biblio,referenced_works,primary_topic,topics,keywords,abstract_inverted_index,best_oa_location,is_retracted";
+const CAMPOS_S2_MAPA = "paperId,title,abstract,authors,year,venue,journal,externalIds,url,citationCount,publicationTypes,isOpenAccess,openAccessPdf";
 const LIM_REFS = 600; // referências da obra central (1ª geração para trás)
 const LIM_CITANTES = 300; // obras que citam a obra central (1ª geração para frente), as mais citadas
 const LOTE_OA = 50;
@@ -99,7 +99,19 @@ function decodificarEntidades(t) {
 function limparTexto(t) {
   let s = String(t || "");
   for (let i = 0; i < 2; i++) s = decodificarEntidades(s.replace(/<\/?[a-z][a-z0-9:-]*(\s[^<>]*)?\/?>/gi, ""));
-  return s.replace(/\s+/g, " ").trim();
+  return limparBarras(s).replace(/\s+/g, " ").trim();
+}
+// Barras invertidas de escape do BibTeX/LaTeX: acentos ({\'a}, \~{o}, \c{c}), símbolos escapados (\&, \%) e barras soltas
+// entre letras ("Religião\ões" vira "Religião/ões") ou antes de vogal acentuada.
+const ACENTOS_LATEX = { "'": 0x301, "`": 0x300, "^": 0x302, "~": 0x303, '"': 0x308, c: 0x327 };
+function limparBarras(t) {
+  let s = String(t || "");
+  if (s.indexOf("\\") < 0) return s;
+  s = s.replace(/\{?\\([`'^~"c])\s*\{?([a-zA-Z])\}?\}?/g, (m, a, l) => (l + String.fromCharCode(ACENTOS_LATEX[a])).normalize("NFC"));
+  s = s.replace(/\\([&%$#_{}])/g, "$1");
+  s = s.replace(/(\p{L})\\(?=\p{L})/gu, "$1/");
+  s = s.replace(/\\(?=[À-ÖØ-öø-ÿ])/g, "");
+  return s.replace(/\\(?=\s|$)/g, "").replace(/[{}]/g, "");
 }
 // ISBN colado ao nome do autor ("9780190630027; Stephen C. Russell").
 const ISBN_INICIO = /^\s*(?:ISBN[:\s]*)?(?:97[89][\d -]{10,16}|\d[\d -]{8,12}[\dXx])\s*[;,:|]?\s*/i;
@@ -131,7 +143,10 @@ function corrigirCaixaAlta(t) {
 }
 const GENERICOS = new Set(("conclusion conclusions summary introduction index preface bibliography references foreword acknowledgments " +
   "acknowledgements epilogue prologue appendix contents notes abstract conclusao conclusoes introducao indice prefacio bibliografia " +
-  "referencias sumario apresentacao resumo notas posfacio agradecimentos").split(" ").concat(["front matter", "back matter", "consideracoes finais"]));
+  "referencias sumario apresentacao resumo notas posfacio agradecimentos").split(" ")
+  .concat(["front matter", "back matter", "all book", "table of contents", "consideracoes finais", "list of figures", "list of tables"]));
+// Título que é só um rótulo de parte de livro ("Front Matter", "All Book"…).
+const ehGenerico = (titulo) => GENERICOS.has(normTitulo(titulo));
 // Capítulo com título genérico ("Conclusion") ganha o nome do livro entre parênteses.
 function tituloComContexto(titulo, fonte) {
   const t = String(titulo || "").trim();
@@ -161,6 +176,98 @@ function normalizarVetor(v) {
   if (!n) return null;
   return Float32Array.from(v, (x) => x / n);
 }
+/* ---------- similaridade semântica, nível 1: tópicos do OpenAlex + TF-IDF (instantâneo, sem rede) ---------- */
+
+// Palavras vazias em português, inglês e espanhol (já sem acentos, como saem de normTitulo).
+const VAZIAS = new Set((
+  "a o e de da do das dos em no na nos nas um uma uns umas para por pelo pela pelos pelas com sem sobre entre como que se ao aos " +
+  "sua seu suas seus este esta estes estas esse essa esses essas isso isto aquele aquela ele ela eles elas nao mais muito mas ou " +
+  "tambem ja ser sao foi foram ter tem ha onde quando qual quais cujo cuja ate apos desde durante contra sob perante seus " +
+  "the of and in on for to an with from by at as its is are be or into via toward towards between this that these those it we our " +
+  "their they he she his her was were been being has have had not but which who whom what when where how than then also such can may " +
+  "el la los las unos unas y del al su sus estos ese esa esos esas lo le les pero u fue fueron hay donde cual cuales hasta segun " +
+  "study studies analysis approach paper article estudo estudos analise artigo pesquisa research investigacion estudio analisis " +
+  "case caso casos based using use new novo nova"
+).split(" "));
+
+// Termos de um texto: minúsculas, sem acento nem pontuação, sem palavras vazias; plural simples em -s cortado.
+function tokenizar(t) {
+  const saida = [];
+  for (const w of normTitulo(t).split(" ")) {
+    if (w.length < 3 || VAZIAS.has(w) || /^\d+$/.test(w)) continue;
+    saida.push(w.length > 4 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w);
+  }
+  return saida;
+}
+
+// Vetores TF-IDF (título com peso 2, resumo com peso 1), normalizados.
+function vetoresTfIdf(nos) {
+  const docs = nos.map((n) => {
+    const m = new Map();
+    for (const w of tokenizar(n.titulo)) m.set(w, (m.get(w) || 0) + 2);
+    for (const w of tokenizar(String(n.resumo || "").slice(0, 3000))) m.set(w, (m.get(w) || 0) + 1);
+    return m;
+  });
+  const df = new Map();
+  for (const d of docs) for (const w of d.keys()) df.set(w, (df.get(w) || 0) + 1);
+  const N = docs.length;
+  return docs.map((d) => {
+    const v = new Map();
+    let s = 0;
+    for (const [w, tf] of d) { const x = (1 + Math.log(tf)) * Math.log((1 + N) / (1 + df.get(w))); if (x > 0) { v.set(w, x); s += x * x; } }
+    const r = Math.sqrt(s) || 1;
+    for (const [w, x] of v) v.set(w, x / r);
+    return v.size ? v : null;
+  });
+}
+
+// Vetor de taxonomia: tópicos (peso = score), subáreas e áreas (pesos menores) e palavras-chave do OpenAlex.
+function vetorTaxonomia(n) {
+  const v = new Map();
+  const somar = (k, x) => { if (k && x > 0) v.set(k, (v.get(k) || 0) + x); };
+  for (const t of n.topicosOA || []) { somar("t:" + t.id, t.score || 0.5); somar("s:" + t.sub, 0.4 * (t.score || 0.5)); somar("f:" + t.campo, 0.15 * (t.score || 0.5)); }
+  for (const k of n.palavrasOA || []) somar("k:" + k.nome, 0.6 * (k.score || 0.5));
+  if (!v.size && n.topico) { somar("tn:" + normTitulo(n.topico), 1); somar("an:" + normTitulo(n.area), 0.4); }
+  if (!v.size) return null;
+  let s = 0;
+  for (const x of v.values()) s += x * x;
+  const r = Math.sqrt(s);
+  for (const [k, x] of v) v.set(k, x / r);
+  return v;
+}
+
+// Produtos escalares entre todos os pares de vetores esparsos, por índice invertido. Termos presentes em quase todas as obras
+// (mais de 400) quase não distinguem nada e ficam de fora, para manter o cálculo rápido.
+function produtosEsparsos(vetores, N) {
+  const indice = new Map();
+  vetores.forEach((v, i) => { if (v) for (const [k, w] of v) { if (!indice.has(k)) indice.set(k, []); indice.get(k).push(i, w); } });
+  const out = new Map();
+  for (const l of indice.values()) {
+    if (l.length < 4 || l.length > 800) continue;
+    for (let a = 0; a < l.length; a += 2) for (let b = a + 2; b < l.length; b += 2) {
+      const key = l[a] * N + l[b];
+      out.set(key, (out.get(key) || 0) + l[a + 1] * l[b + 1]);
+    }
+  }
+  return out;
+}
+
+// Similaridade do nível 1 por par (chave i*N+j, i<j): 0,5 × tópicos + 0,5 × TF-IDF quando as duas obras têm tópicos do OpenAlex;
+// só TF-IDF quando falta (obras só do Crossref ou do Semantic Scholar).
+function similaridadeNivel1(nos) {
+  const N = nos.length;
+  const tax = nos.map(vetorTaxonomia), tf = vetoresTfIdf(nos);
+  const pt = produtosEsparsos(tax, N), pf = produtosEsparsos(tf, N);
+  const out = new Map();
+  const chaves = new Set([...pt.keys(), ...pf.keys()]);
+  for (const key of chaves) {
+    const i = Math.floor(key / N), j = key % N;
+    const ambos = tax[i] && tax[j];
+    out.set(key, ambos ? 0.5 * (pt.get(key) || 0) + 0.5 * (pf.get(key) || 0) : pf.get(key) || 0);
+  }
+  return out;
+}
+
 function cosseno(a, b) {
   let c = 0;
   for (let i = 0; i < a.length; i++) c += a[i] * b[i];
@@ -179,6 +286,12 @@ function obraDeOpenAlex(w) {
     topico: t.display_name || "",
     area: (t.subfield && t.subfield.display_name) || "",
     campo: (t.field && t.field.display_name) || "",
+    // Taxonomia do OpenAlex para a similaridade do nível 1: tópicos (com subárea e área) e palavras-chave, cada um com o seu peso.
+    topicosOA: (Array.isArray(w.topics) ? w.topics : []).map((x) => ({
+      id: idOA(x.id) || String(x.id || "").split("/").pop(), score: Number(x.score) || 0,
+      sub: String((x.subfield && x.subfield.id) || "").split("/").pop(), campo: String((x.field && x.field.id) || "").split("/").pop(),
+    })).filter((x) => x.id),
+    palavrasOA: (Array.isArray(w.keywords) ? w.keywords : []).map((x) => ({ nome: normTitulo(x.display_name || x.keyword || ""), score: Number(x.score) || 0 })).filter((x) => x.nome),
     bases: ["openalex"],
   });
 }
@@ -249,6 +362,8 @@ function mesclarCampos(n, o) {
   for (const k of ["doi", "oa", "s2", "fonte", "tipo", "url", "pdf", "urlAberta", "topico", "area", "campo", "volume", "numero", "paginas", "urlS2", "textoRef", "resumo"]) {
     if (!n[k] && o[k]) n[k] = o[k];
   }
+  if ((!n.topicosOA || !n.topicosOA.length) && o.topicosOA && o.topicosOA.length) n.topicosOA = o.topicosOA;
+  if ((!n.palavrasOA || !n.palavrasOA.length) && o.palavrasOA && o.palavrasOA.length) n.palavrasOA = o.palavrasOA;
   if ((n.tituloDoTexto || !n.titulo || n.titulo === "(sem título)") && o.titulo && !o.tituloDoTexto) { n.titulo = o.titulo; n.tituloDoTexto = false; }
   if ((!n.autores || !n.autores.length) && o.autores && o.autores.length) n.autores = o.autores;
   if (!n.ano && o.ano) n.ano = o.ano;
@@ -263,6 +378,8 @@ const distGer = (g) => (g === null || g === undefined ? 99 : Math.abs(g));
 // Acrescenta a obra ao grafo ou mescla com a que já está lá (mesmo DOI, ID ou título e ano). Devolve a chave do nó.
 function adicionarObra(G, obra, ger) {
   const o = sanear(obra);
+  // Rótulo genérico sem o livro de origem não diz nada: fica fora do mapa (devolve "", que ligar() ignora).
+  if (ger !== 0 && !o.fonte && !o.tituloDoTexto && ehGenerico(o.titulo) && !acharNo(G, o)) return "";
   const ch = acharNo(G, o);
   if (ch) {
     const n = G.nos.get(ch);
@@ -376,18 +493,29 @@ function calcularSimilaridade(G, k, vetores) {
   for (const [key, c] of cocit) { const i = Math.floor(key / N), j = key % N; somar(i, j, 0.45 * (c / Math.sqrt(grauEnt[i] * grauEnt[j]))); }
   // Citação direta.
   for (const [a, b] of E) somar(a, b, 0.3);
-  // Similaridade semântica (SPECTER2), quando o Semantic Scholar devolveu os vetores: aproxima obras do mesmo assunto
-  // mesmo sem citação em comum. Guarda os pares a partir de 0,75 para desenhar as ligações tracejadas.
+  // Similaridade semântica em cascata: para cada par vale a fonte mais profunda disponível —
+  // SPECTER2 (Semantic Scholar) > E5 multilíngue local > nível 1 (tópicos do OpenAlex + TF-IDF).
+  // Cada fonte tem escala própria; o valor é convertido numa intensidade de 0 a 1 antes de entrar nas forças do mapa.
+  // `sem` guarda [i, j, intensidade, fonte] para desenhar as ligações tracejadas.
+  const camadas = vetores instanceof Map ? { specter: vetores } : vetores || {};
   const sem = [];
-  if (vetores && vetores.size > 1) {
+  const feitos = new Set();
+  const intensidade = (c, base, faixa) => Math.max(0, Math.min(1, (c - base) / faixa));
+  const registrar = (i, j, s, fonte, peso) => { if (s <= 0) return; sem.push([Math.min(i, j), Math.max(i, j), s, fonte]); somar(i, j, peso * s); };
+  for (const [nome, mapa, base, faixa] of [["specter", camadas.specter, 0.75, 0.25], ["e5", camadas.e5, 0.82, 0.13]]) {
+    if (!mapa || mapa.size < 2) continue;
     const com = [];
-    nos.forEach((n, i) => { const v = vetores.get(n.chave); if (v) com.push([i, v]); });
+    nos.forEach((n, i) => { const v = mapa.get(n.chave); if (v) com.push([i, v]); });
     for (let a = 0; a < com.length; a++) for (let b = a + 1; b < com.length; b++) {
-      const c = cosseno(com[a][1], com[b][1]);
-      if (c < 0.75) continue;
-      sem.push([com[a][0], com[b][0], c]);
-      somar(com[a][0], com[b][0], (0.6 * (c - 0.75)) / 0.25);
+      const i = com[a][0], j = com[b][0], key = Math.min(i, j) * N + Math.max(i, j);
+      if (feitos.has(key)) continue;
+      feitos.add(key);
+      registrar(i, j, intensidade(cosseno(com[a][1], com[b][1]), base, faixa), nome, 0.6);
     }
+  }
+  for (const [key, c] of similaridadeNivel1(nos)) {
+    if (feitos.has(key)) continue;
+    registrar(Math.floor(key / N), key % N, intensidade(c, 0.12, 0.48), "n1", 0.45);
   }
   // Mantém os K vizinhos mais parecidos de cada obra (grafo simétrico).
   const viz = Array.from({ length: N }, () => []);
@@ -801,6 +929,7 @@ if (typeof document !== "undefined") {
     let controle = null;
     let ocupado = false;
     const vetores = new Map(); // obra -> vetor SPECTER2 normalizado
+    const vetoresE5 = new Map(); // obra -> vetor do modelo multilíngue E5 rodado no navegador (nível 3)
     let caminhos = new Map(); // obra -> obra anterior no caminho até a central
     let geracaoAtual = 0; // muda a cada mapa novo; tarefas em segundo plano de um mapa antigo param
     let gersConhecidas = new Set();
@@ -1065,15 +1194,7 @@ if (typeof document !== "undefined") {
       if (id !== geracaoAtual) return;
       statusS2.vetores = vetores.size;
       const novas = G.nos.size - antes;
-      if (novas || vetores.size) {
-        recalcular();
-        desenharChipsGeracao();
-        desenharLegenda();
-        atualizarResumo();
-        desenharDetalhe();
-        desenharLista();
-        if (disp === "rede") { ajustadoUmaVez = true; ajustadoFinal = !novas; iniciarRede(true); } else aplicarDisposicao(true);
-      }
+      if (novas || vetores.size) atualizarAposSemantica(novas);
       atualizarStatus();
       if (G.nos.size <= 1) mostrar("As bases não trouxeram referências nem citações desta obra. Isso é comum em livros e em obras sem DOI.", "alerta");
       else if (novas && !msg.classList.contains("alerta")) mostrar(plural(novas, "obra nova veio", "obras novas vieram") + " do Semantic Scholar.");
@@ -1091,13 +1212,109 @@ if (typeof document !== "undefined") {
       const vet = statusS2.vetores ? " · " + plural(statusS2.vetores, "vetor", "vetores") : "";
       definir("semantic", !temMapa ? "" : s2 === "carregando" ? "carregando…" : s2 === "limite" ? "ignorado (limite de uso)" : s2 === "erro" ? "sem resposta (tente de novo)" : s2 === "desligado" ? "desligado" : [conta.semantic ? plural(conta.semantic, "obra", "obras") : "", statusS2.vetores ? plural(statusS2.vetores, "vetor", "vetores") : ""].filter(Boolean).join(" · ") || "nenhuma obra",
         s2 === "limite" ? "O limite compartilhado de uso do Semantic Scholar foi atingido. O mapa usa só o OpenAlex e o Crossref; tente de novo em alguns minutos." : vet ? "Vetores SPECTER2 usados para medir a similaridade semântica." : "");
-      const opt = selLigacoes.querySelector('option[value="semantica"]');
-      if (opt) opt.disabled = !vetores.size;
+      const ia = $("mapa-ia-status");
+      if (ia) { ia.hidden = !vetoresE5.size; ia.textContent = vetoresE5.size ? "IA local: " + plural(vetoresE5.size, "vetor", "vetores") : ""; }
+    }
+
+    /* ----- Nível 3: modelo multilíngue E5 rodando no navegador (sob demanda) ----- */
+    // O modelo (Xenova/multilingual-e5-small, quantizado, ~115 MB) só é baixado quando o visitante clica no botão;
+    // o Transformers.js guarda os arquivos no Cache Storage do navegador. A inferência roda num Web Worker criado a partir
+    // de um Blob, para não travar a animação do mapa nem exigir arquivos extras no servidor.
+    const CODIGO_IA = [
+      'import { pipeline, env } from "https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2";',
+      "env.allowLocalModels = false;",
+      "env.useBrowserCache = true;",
+      "let extrator = null;",
+      "self.onmessage = async (ev) => {",
+      "  const textos = ev.data.textos;",
+      "  try {",
+      '    if (!extrator) extrator = await pipeline("feature-extraction", "Xenova/multilingual-e5-small", { quantized: true, progress_callback: (p) => self.postMessage({ tipo: "download", p: p }) });',
+      '    self.postMessage({ tipo: "pronto" });',
+      "    const saida = [];",
+      "    for (let i = 0; i < textos.length; i += 8) {",
+      "      const lote = textos.slice(i, i + 8);",
+      '      const t = await extrator(lote, { pooling: "mean", normalize: true });',
+      "      const dim = t.dims[t.dims.length - 1];",
+      "      for (let k = 0; k < lote.length; k++) saida.push(t.data.slice(k * dim, (k + 1) * dim));",
+      '      self.postMessage({ tipo: "progresso", feito: Math.min(i + 8, textos.length), total: textos.length });',
+      "    }",
+      '    self.postMessage({ tipo: "fim", vetores: saida });',
+      '  } catch (e) { self.postMessage({ tipo: "erro", msg: String((e && e.message) || e) }); }',
+      "};",
+    ].join("\n");
+    // Prefixo exigido pelos modelos E5 para textos a comparar entre si.
+    const textoE5 = (n) => ("passage: " + (n.tituloDoTexto && n.textoRef ? n.textoRef : n.titulo) + ". " + String(n.resumo || "").slice(0, 1200)).trim();
+    const btnIA = $("mapa-ia");
+    const ROTULO_IA = btnIA ? btnIA.textContent : "";
+    let trabalhadorIA = null, iaOcupada = false;
+    function definirProgresso(p, texto) {
+      prog.hidden = false;
+      if (texto) progRotulo.textContent = texto;
+      progBarra.style.width = p + "%";
+      progPct.textContent = p + "%";
+      progTrilho.setAttribute("aria-valuenow", String(p));
+    }
+    function pararIA() {
+      if (trabalhadorIA) trabalhadorIA.terminate();
+      trabalhadorIA = null;
+      if (iaOcupada) prog.hidden = true;
+      iaOcupada = false;
+      if (btnIA) { btnIA.textContent = ROTULO_IA; btnIA.setAttribute("aria-pressed", "false"); }
+    }
+    function refinarIA() {
+      if (!S || iaOcupada) return;
+      const alvo = S.nos.filter((n) => !vetoresE5.has(n.chave)).slice(0, 800);
+      if (!alvo.length) { mostrar("Todas as obras do mapa já têm vetor da IA local."); return; }
+      const gid = geracaoAtual;
+      if (!trabalhadorIA) {
+        try { trabalhadorIA = new Worker(URL.createObjectURL(new Blob([CODIGO_IA], { type: "text/javascript" })), { type: "module" }); }
+        catch (e) { mostrar("Este navegador não permite rodar o modelo local.", "erro"); return; }
+      }
+      iaOcupada = true;
+      btnIA.textContent = "Parar a IA local";
+      btnIA.setAttribute("aria-pressed", "true");
+      definirProgresso(1, "Carregando o modelo E5 (cerca de 115 MB na primeira vez; depois fica salvo no navegador)…");
+      const arquivos = new Map();
+      const fim = (texto, tipo) => { iaOcupada = false; prog.hidden = true; btnIA.textContent = ROTULO_IA; btnIA.setAttribute("aria-pressed", "false"); mostrar(texto, tipo); atualizarStatus(); };
+      trabalhadorIA.onmessage = (ev) => {
+        const m = ev.data || {};
+        if (m.tipo === "download") {
+          const p = m.p || {};
+          if (p.file && p.total) arquivos.set(p.file, [p.loaded || 0, p.total]);
+          let a = 0, b = 0;
+          for (const [x, y] of arquivos.values()) { a += x; b += y; }
+          if (b) definirProgresso(Math.round((a / b) * 60), "Baixando o modelo E5: " + Math.round(a / 1048576) + " de " + Math.round(b / 1048576) + " MB…");
+        } else if (m.tipo === "pronto") definirProgresso(60, "Modelo pronto. Calculando os vetores das obras…");
+        else if (m.tipo === "progresso") definirProgresso(60 + Math.round((m.feito / m.total) * 40), "Calculando os vetores: " + m.feito + " de " + m.total + " obras…");
+        else if (m.tipo === "fim") {
+          if (gid === geracaoAtual) {
+            (m.vetores || []).forEach((v, i) => { if (alvo[i] && v && v.length) vetoresE5.set(alvo[i].chave, v instanceof Float32Array ? v : Float32Array.from(v)); });
+            atualizarAposSemantica(0);
+          }
+          fim(plural((m.vetores || []).length, "obra recebeu", "obras receberam") + " vetores do modelo E5; a similaridade semântica foi refinada.");
+          evento("ia-local");
+        } else if (m.tipo === "erro") { pararIA(); fim("Não foi possível usar o modelo local: " + m.msg, "erro"); }
+      };
+      trabalhadorIA.onerror = () => { pararIA(); fim("Não foi possível carregar o modelo local. Verifique a conexão e tente de novo.", "erro"); };
+      trabalhadorIA.postMessage({ textos: alvo.map(textoE5) });
+    }
+    if (btnIA) btnIA.addEventListener("click", () => { if (iaOcupada) { pararIA(); mostrar("Refinamento com a IA local interrompido.", "alerta"); } else refinarIA(); });
+
+    // Depois de chegar uma nova camada semântica (ou obras novas): recalcula grupos e forças sem refazer o mapa do zero.
+    function atualizarAposSemantica(novas) {
+      recalcular();
+      desenharChipsGeracao();
+      desenharLegenda();
+      atualizarResumo();
+      desenharDetalhe();
+      desenharLista();
+      if (disp === "rede") { ajustadoUmaVez = true; ajustadoFinal = !novas; iniciarRede(true); } else aplicarDisposicao(true);
+      atualizarStatus();
     }
 
     /* ----- cálculo, agrupamento e disposição ----- */
     function recalcular() {
-      S = calcularSimilaridade(G, 6, vetores);
+      S = calcularSimilaridade(G, 6, { specter: vetores, e5: vetoresE5 });
       E = arestas(G);
       LIG = ligacoesDe(G, E);
       caminhos = caminhosAteSemente(G.semente, LIG);
@@ -1511,7 +1728,10 @@ if (typeof document !== "undefined") {
       } else if (selLigacoes.value === "semantica") {
         const p = el("p", "mapa-legenda-ligas");
         p.innerHTML = '<span class="mapa-traco tracejado"></span>';
-        p.appendChild(document.createTextNode(vetores.size ? "similaridade semântica ≥ " + String(selLimiar.value).replace(".", ",") : "sem vetores SPECTER2 neste mapa"));
+        const conta = { specter: 0, e5: 0, n1: 0 };
+        for (const x of S.sem) if (x[2] >= Number(selLimiar.value)) conta[x[3]]++;
+        const partes = [["specter", "SPECTER2"], ["e5", "IA local (E5)"], ["n1", "tópicos + TF-IDF"]].filter(([k]) => conta[k]).map(([k, nome]) => nome + ": " + plural(conta[k], "par", "pares"));
+        p.appendChild(document.createTextNode("similaridade semântica" + (partes.length ? " — " + partes.join(" · ") : ": nenhum par neste rigor")));
         legenda.appendChild(p);
       }
     }
@@ -1986,8 +2206,8 @@ if (typeof document !== "undefined") {
         let novas = 0;
         const antes = G.nos.size;
         obrasRefs.sort((a, b) => (b.citacoes || 0) - (a.citacoes || 0));
-        for (const o of obrasRefs.slice(0, amp)) { const ch = adicionarObra(G, o, null); G.nos.get(ch).origemExp = G.nos.get(ch).origemExp || n.chave; ligar(G, n.chave, ch); }
-        for (const o of citantes) { const ch = adicionarObra(G, o, null); G.nos.get(ch).origemExp = G.nos.get(ch).origemExp || n.chave; ligar(G, ch, n.chave); }
+        for (const o of obrasRefs.slice(0, amp)) { const ch = adicionarObra(G, o, null); if (!ch) continue; G.nos.get(ch).origemExp = G.nos.get(ch).origemExp || n.chave; ligar(G, n.chave, ch); }
+        for (const o of citantes) { const ch = adicionarObra(G, o, null); if (!ch) continue; G.nos.get(ch).origemExp = G.nos.get(ch).origemExp || n.chave; ligar(G, ch, n.chave); }
         novas = G.nos.size - antes;
         // posições iniciais das novas obras perto da obra expandida
         for (const m of G.nos.values()) if (!m.pos) { m.pos = { rede: { x: (n.x || 0) + (acaso(m.chave) - 0.5) * 80, y: (n.y || 0) + (acaso(m.chave + "y") - 0.5) * 80 } }; m.x = m.pos.rede.x; m.y = m.pos.rede.y; }
@@ -2143,6 +2363,8 @@ if (typeof document !== "undefined") {
       gersVisiveis = null;
       gersConhecidas = new Set();
       vetores.clear();
+      vetoresE5.clear();
+      pararIA();
       statusS2.estado = op.s2 ? "carregando" : "desligado";
       statusS2.vetores = 0;
       filtroDe.value = ""; filtroAte.value = ""; filtroCit.value = ""; filtroTxt.value = "";
@@ -2201,6 +2423,7 @@ if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     idOA, normTitulo, interpretarEntrada, rotuloCurto, rotuloGeracao, raioNo,
     obraDeOpenAlex, obraDeSemantic, obraDeCrossref, obraDeReferenciaCrossref,
+    tokenizar, vetoresTfIdf, vetorTaxonomia, similaridadeNivel1, limparBarras, ehGenerico,
     plural, limparTexto, limparAutor, corrigirCaixaAlta, tituloComContexto, sanear, normalizarVetor, cosseno, caminhosAteSemente, caminhoAte,
     novoGrafo, adicionarObra, unirTextos, removerNo, limitarGeracao, palavrasDistintivas, acharNo, ligar, arestas, contarCandidatos,
     calcularSimilaridade, comunidades, agrupar, nomearGrupo, palavrasChave,
