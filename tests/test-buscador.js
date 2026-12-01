@@ -567,3 +567,17 @@ teste("normalizarOpenAlex guarda os ids dos autores", () => {
   const r = B.normalizarOpenAlex({ id: "W1", authorships: [{ author: { id: "https://openalex.org/A123", display_name: "X" } }] });
   assert.deepEqual(r.idsAutores, ["A123"]);
 });
+
+teste("ordenação com vários critérios: cada um desempata o anterior", () => {
+  const rs = [
+    { titulo: "a", tipo: "Livro", ano: 2001, citacoes: 3 },
+    { titulo: "b", tipo: "Artigo", ano: 1999, citacoes: 3 },
+    { titulo: "c", tipo: "Artigo", ano: 2010, citacoes: 9 },
+    { titulo: "d", tipo: "Livro", ano: 2015, citacoes: 3 },
+  ];
+  assert.deepEqual(B.ordenarResultados(rs, ["tipo", "recentes"]).map((r) => r.titulo), ["c", "b", "d", "a"]);
+  assert.deepEqual(B.ordenarResultados(rs, ["citacoes", "relevancia"]).map((r) => r.titulo), ["c", "a", "b", "d"]);
+  assert.deepEqual(B.ordenarResultados(rs, ["citacoes", "antigas"]).map((r) => r.titulo), ["c", "b", "a", "d"]);
+  assert.deepEqual(B.ordenarResultados(rs, ["relevancia", "tipo", "recentes"]).map((r) => r.titulo), ["a", "b", "c", "d"]);
+  assert.deepEqual(B.ordenarResultados(rs, "citacoes").map((r) => r.titulo), ["c", "a", "b", "d"]);
+});
