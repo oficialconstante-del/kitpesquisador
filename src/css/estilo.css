@@ -1245,7 +1245,7 @@ html.est-aberto { overflow: hidden; }
 .mapa-legenda-ligas { margin: 0.4rem 0 0; color: var(--cor-texto-suave); display: flex; align-items: center; gap: 0.3rem; flex-wrap: wrap; }
 .mapa-traco { display: inline-block; width: 16px; height: 3px; border-radius: 2px; }
 .mapa-ponto { display: inline-block; flex: none; width: 0.7rem; height: 0.7rem; border-radius: 50%; }
-.mapa-instrucao { position: absolute; right: 10px; top: 6px; margin: 0; font-size: 0.74rem; color: var(--cor-texto-suave); background: color-mix(in srgb, var(--cor-superficie) 85%, transparent); padding: 0.1rem 0.4rem; border-radius: 4px; pointer-events: none; }
+.mapa-instrucao { margin: 0 0 0.4rem; font-size: 0.78rem; color: var(--cor-texto-suave); }
 
 .mapa-lateral { display: flex; flex-direction: column; min-height: 0; height: min(74vh, 720px); overflow: hidden; }
 .mapa-area:fullscreen .mapa-lateral { height: calc(100vh - 13rem); }
