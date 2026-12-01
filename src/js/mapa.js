@@ -71,12 +71,108 @@ const rotuloGerCurto = (g) => (g === null || g === undefined ? "Expansões" : g 
 
 const raioNo = (n) => (n.ger === 0 ? 12 : Math.min(18, 3.6 + 2.7 * Math.log10((n.citacoes || 0) + 1)));
 
+const NF = new Intl.NumberFormat("pt-BR");
+// Número com a palavra no singular ou no plural ("1 citação", "2 citações").
+const plural = (n, um, varios) => NF.format(n || 0) + " " + ((n || 0) === 1 ? um : varios);
+
+/* ---------- limpeza de metadados ---------- */
+
+const ENTIDADES = {
+  amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", mdash: "—", ndash: "–", hellip: "…", lsquo: "‘", rsquo: "’",
+  ldquo: "“", rdquo: "”", laquo: "«", raquo: "»", middot: "·", deg: "°", copy: "©", reg: "®", trade: "™", shy: "",
+};
+function decodificarEntidades(t) {
+  return String(t || "").replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e) => {
+    if (e[0] === "#") {
+      const n = e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+      return n > 0 && n < 0x110000 ? String.fromCodePoint(n) : m;
+    }
+    const k = e.toLowerCase();
+    if (Object.prototype.hasOwnProperty.call(ENTIDADES, k)) return ENTIDADES[k];
+    // Letras acentuadas: &aacute; &Ccedil; &otilde; &uuml; …
+    const ac = /^([a-z])(acute|grave|circ|tilde|uml|cedil|ring)$/i.exec(e);
+    if (ac) return (ac[1] + String.fromCharCode({ acute: 0x301, grave: 0x300, circ: 0x302, tilde: 0x303, uml: 0x308, cedil: 0x327, ring: 0x30a }[ac[2].toLowerCase()])).normalize("NFC");
+    return m;
+  });
+}
+// Tira tags (<i>, <em>, <sup>, <jats:italic>…) e decodifica entidades, mesmo quando vêm codificadas duas vezes.
+function limparTexto(t) {
+  let s = String(t || "");
+  for (let i = 0; i < 2; i++) s = decodificarEntidades(s.replace(/<\/?[a-z][a-z0-9:-]*(\s[^<>]*)?\/?>/gi, ""));
+  return s.replace(/\s+/g, " ").trim();
+}
+// ISBN colado ao nome do autor ("9780190630027; Stephen C. Russell").
+const ISBN_INICIO = /^\s*(?:ISBN[:\s]*)?(?:97[89][\d -]{10,16}|\d[\d -]{8,12}[\dXx])\s*[;,:|]?\s*/i;
+function limparAutor(nome) {
+  let s = limparTexto(nome);
+  for (let i = 0; i < 2 && ISBN_INICIO.test(s); i++) s = s.replace(ISBN_INICIO, "");
+  return s.replace(/\s*[;,|]\s*(?:ISBN[:\s]*)?97[89][\d -]{10,16}$/i, "").trim();
+}
+const SIGLAS = new Set(("YHWH DOI ABNT PDF DNA RNA HIV AIDS USA EUA UK EU ONU UNESCO OECD OCDE NATO OTAN URSS USSR IBGE IPEA SUS " +
+  "COVID USP UNICAMP UFRJ UFSC FURB CNPQ CAPES I II III IV VI VII VIII IX XI XII XIII XIV XV XVI XVII XVIII XIX XX XXI").split(" "));
+// Título todo em maiúsculas vira caixa de frase, preservando siglas e algarismos romanos.
+function corrigirCaixaAlta(t) {
+  const s = String(t || "");
+  const letras = s.replace(/[^A-Za-zÀ-ÖØ-öø-ÿ]/g, "");
+  if (s.length <= 15 || letras.length < 8 || letras !== letras.toUpperCase()) return s;
+  let inicio = true;
+  return s.split(/(\s+)/).map((p) => {
+    if (!p || /^\s+$/.test(p)) return p;
+    const nucleo = p.replace(/[^A-Za-zÀ-ÖØ-öø-ÿ0-9]/g, "");
+    let r;
+    if (SIGLAS.has(nucleo.toUpperCase()) || /^[A-Z]{1,4}\d+$/.test(nucleo)) r = p;
+    else {
+      r = p.toLowerCase();
+      if (inicio) r = r.replace(/[a-zà-öø-ÿ]/, (c) => c.toUpperCase());
+    }
+    inicio = /[:.?!]$/.test(p);
+    return r;
+  }).join("");
+}
+const GENERICOS = new Set(("conclusion conclusions summary introduction index preface bibliography references foreword acknowledgments " +
+  "acknowledgements epilogue prologue appendix contents notes abstract conclusao conclusoes introducao indice prefacio bibliografia " +
+  "referencias sumario apresentacao resumo notas posfacio agradecimentos").split(" ").concat(["front matter", "back matter", "consideracoes finais"]));
+// Capítulo com título genérico ("Conclusion") ganha o nome do livro entre parênteses.
+function tituloComContexto(titulo, fonte) {
+  const t = String(titulo || "").trim();
+  if (fonte && !t.includes("(") && GENERICOS.has(normTitulo(t))) return t + " (" + fonte + ")";
+  return t;
+}
+// Camada de limpeza aplicada a toda obra antes de entrar no grafo ou nas listas (pode ser aplicada mais de uma vez).
+function sanear(o) {
+  if (!o) return o;
+  const fonte = corrigirCaixaAlta(limparTexto(o.fonte));
+  const autores = (o.autores || [])
+    .map((a) => ({ ...a, nome: limparAutor(a.nome), ...(a.sobrenome ? { sobrenome: limparAutor(a.sobrenome) } : {}), ...(a.dado ? { dado: limparTexto(a.dado) } : {}) }))
+    .filter((a) => a.nome);
+  let titulo = limparTexto(o.titulo);
+  if (!o.tituloDoTexto) titulo = tituloComContexto(corrigirCaixaAlta(titulo), fonte);
+  const saida = { ...o, titulo: titulo || "(sem título)", fonte, autores };
+  if (o.textoRef) saida.textoRef = limparTexto(o.textoRef);
+  return saida;
+}
+
+// Vetor SPECTER2 normalizado (comprimento 1), para a similaridade de cosseno virar um produto escalar.
+function normalizarVetor(v) {
+  if (!Array.isArray(v) || !v.length) return null;
+  let s = 0;
+  for (const x of v) s += x * x;
+  const n = Math.sqrt(s);
+  if (!n) return null;
+  return Float32Array.from(v, (x) => x / n);
+}
+function cosseno(a, b) {
+  let c = 0;
+  for (let i = 0; i < a.length; i++) c += a[i] * b[i];
+  return c;
+}
+
 /* ---------- conversão das respostas das bases ---------- */
 
 function obraDeOpenAlex(w) {
   const r = KM.normalizarOpenAlex(w);
   const t = w.primary_topic || {};
-  return {
+  return sanear({
     ...r,
     oa: idOA(w.id),
     refsOA: Array.isArray(w.referenced_works) ? w.referenced_works.map(idOA).filter(Boolean) : null,
@@ -84,16 +180,16 @@ function obraDeOpenAlex(w) {
     area: (t.subfield && t.subfield.display_name) || "",
     campo: (t.field && t.field.display_name) || "",
     bases: ["openalex"],
-  };
+  });
 }
 
 function obraDeSemantic(p) {
   const r = KM.normalizarSemantic(p);
-  return { ...r, s2: p.paperId || "", bases: ["semantic"] };
+  return sanear({ ...r, s2: p.paperId || "", bases: ["semantic"] });
 }
 
 function obraDeCrossref(it) {
-  return { ...KM.normalizarCrossref(it), bases: ["crossref"] };
+  return sanear({ ...KM.normalizarCrossref(it), bases: ["crossref"] });
 }
 
 // Item da lista "reference" do Crossref (pode vir só com DOI, só com o texto da referência ou com campos soltos).
@@ -103,7 +199,7 @@ function obraDeReferenciaCrossref(ref) {
   const titulo = ref["article-title"] || ref["volume-title"] || ref["series-title"] || "";
   const mAno = texto.match(/\b(1[5-9]\d\d|20[0-4]\d)\b/);
   const ano = parseInt(ref.year, 10) || (mAno ? Number(mAno[1]) : null);
-  return {
+  return sanear({
     id: doi,
     titulo: titulo || (texto ? texto.slice(0, 200) : doi ? `DOI ${doi}` : "(referência sem título)"),
     tituloDoTexto: !titulo,
@@ -116,7 +212,7 @@ function obraDeReferenciaCrossref(ref) {
     citacoes: 0,
     textoRef: texto,
     bases: ["crossref"],
-  };
+  });
 }
 
 /* ---------- grafo ---------- */
@@ -165,7 +261,8 @@ function mesclarCampos(n, o) {
 const distGer = (g) => (g === null || g === undefined ? 99 : Math.abs(g));
 
 // Acrescenta a obra ao grafo ou mescla com a que já está lá (mesmo DOI, ID ou título e ano). Devolve a chave do nó.
-function adicionarObra(G, o, ger) {
+function adicionarObra(G, obra, ger) {
+  const o = sanear(obra);
   const ch = acharNo(G, o);
   if (ch) {
     const n = G.nos.get(ch);
@@ -245,7 +342,7 @@ function contarCandidatos(listas, excluir) {
 
 /* ---------- similaridade (acoplamento bibliográfico + cocitação + citação direta) ---------- */
 
-function calcularSimilaridade(G, k) {
+function calcularSimilaridade(G, k, vetores) {
   const K = k || 6;
   const nos = [...G.nos.values()];
   const N = nos.length;
@@ -279,6 +376,19 @@ function calcularSimilaridade(G, k) {
   for (const [key, c] of cocit) { const i = Math.floor(key / N), j = key % N; somar(i, j, 0.45 * (c / Math.sqrt(grauEnt[i] * grauEnt[j]))); }
   // Citação direta.
   for (const [a, b] of E) somar(a, b, 0.3);
+  // Similaridade semântica (SPECTER2), quando o Semantic Scholar devolveu os vetores: aproxima obras do mesmo assunto
+  // mesmo sem citação em comum. Guarda os pares a partir de 0,75 para desenhar as ligações tracejadas.
+  const sem = [];
+  if (vetores && vetores.size > 1) {
+    const com = [];
+    nos.forEach((n, i) => { const v = vetores.get(n.chave); if (v) com.push([i, v]); });
+    for (let a = 0; a < com.length; a++) for (let b = a + 1; b < com.length; b++) {
+      const c = cosseno(com[a][1], com[b][1]);
+      if (c < 0.75) continue;
+      sem.push([com[a][0], com[b][0], c]);
+      somar(com[a][0], com[b][0], (0.6 * (c - 0.75)) / 0.25);
+    }
+  }
   // Mantém os K vizinhos mais parecidos de cada obra (grafo simétrico).
   const viz = Array.from({ length: N }, () => []);
   for (const [key, w] of pares) { const i = Math.floor(key / N), j = key % N; viz[i].push([j, w]); viz[j].push([i, w]); }
@@ -287,7 +397,7 @@ function calcularSimilaridade(G, k) {
   const s = idx.get(G.semente);
   const simSemente = new Float64Array(N);
   if (s !== undefined) for (const [key, w] of pares) { const i = Math.floor(key / N), j = key % N; if (i === s) simSemente[j] = w; else if (j === s) simSemente[i] = w; }
-  return { nos, idx, adj, E, simSemente, grauEnt, grauSai };
+  return { nos, idx, adj, E, simSemente, grauEnt, grauSai, sem };
 }
 
 // Comunidades por modularidade (método de Louvain, até 3 níveis).
@@ -451,7 +561,7 @@ function agrupar(G, sim, modo) {
       if (usados.has(nome)) {
         const p = palavrasDistintivas(membros, nos, 1)[0];
         const n = usados.get(nome) + 1;
-        nome = p && !nome.toLowerCase().includes(p) ? `${nome}: ${p}` : `${nome} ${n}`;
+        nome = p && !nome.toLowerCase().includes(p) ? nome + " · " + p : nome + " " + n;
         usados.set(nomearGrupo(membros), n);
       } else usados.set(nome, 1);
       return [nome, membros];
@@ -598,6 +708,24 @@ function ligacoesDe(G, E) {
   return { cita, citadaPor };
 }
 
+// Caminho mais curto (ignorando a direção da citação) de cada obra até a obra central: mapa obra -> obra anterior.
+function caminhosAteSemente(semente, lig) {
+  const pai = new Map([[semente, ""]]);
+  const fila = [semente];
+  while (fila.length) {
+    const a = fila.shift();
+    for (const conj of [lig.cita.get(a), lig.citadaPor.get(a)]) for (const b of conj || []) if (!pai.has(b)) { pai.set(b, a); fila.push(b); }
+  }
+  return pai;
+}
+function caminhoAte(pai, ch) {
+  if (!pai.has(ch)) return [];
+  const c = [ch];
+  let x = ch;
+  while (pai.get(x)) { x = pai.get(x); c.push(x); }
+  return c;
+}
+
 function linhaCsv(campos) {
   return campos.map((c) => { const s = String(c === null || c === undefined ? "" : c); return /[",;\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join(",");
 }
@@ -672,6 +800,11 @@ if (typeof document !== "undefined") {
     let gersVisiveis = null;
     let controle = null;
     let ocupado = false;
+    const vetores = new Map(); // obra -> vetor SPECTER2 normalizado
+    let caminhos = new Map(); // obra -> obra anterior no caminho até a central
+    let geracaoAtual = 0; // muda a cada mapa novo; tarefas em segundo plano de um mapa antigo param
+    let gersConhecidas = new Set();
+    const statusS2 = { estado: "", vetores: 0 };
 
     /* ----- rede ----- */
     const espera = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -790,7 +923,6 @@ if (typeof document !== "undefined") {
       const s = adicionarObra(G, { ...obraInicial }, 0);
       G.semente = s;
       const semente = () => G.nos.get(G.semente);
-      const idS2 = () => (semente().s2 ? semente().s2 : semente().doi ? "DOI:" + semente().doi : "");
 
       // Registro completo do Crossref (com a lista de referências), se ainda não veio.
       if (op.cr && semente().doi && !registroCR && op.tras > 0) {
@@ -808,14 +940,6 @@ if (typeof document !== "undefined") {
           G.info.refsCrossref = registroCR.reference.length;
           for (const ref of registroCR.reference.slice(0, LIM_REFS)) ligar(G, G.semente, adicionarObra(G, obraDeReferenciaCrossref(ref), -1));
         }
-        if (op.s2 && idS2()) {
-          tarefas.push(etapa(1, "Lendo as referências no Semantic Scholar…", async (f) => {
-            try {
-              const j = await pegar(urlS2Lista(BASE_S2, idS2(), "references"));
-              for (const d of ((j && j.data) || []).slice(0, LIM_REFS)) if (d.citedPaper && d.citedPaper.title) ligar(G, G.semente, adicionarObra(G, obraDeSemantic(d.citedPaper), -1));
-            } catch (e) { if (e.name === "AbortError") throw e; avisos.add("O Semantic Scholar não respondeu (limite de uso compartilhado); o mapa usa o OpenAlex e o Crossref."); } finally { f(); }
-          }));
-        }
       }
       // 1ª geração para frente: quem cita a obra central.
       if (op.frente >= 1) {
@@ -831,17 +955,6 @@ if (typeof document !== "undefined") {
                 if ((j.results || []).length < 200 || pag * 200 >= LIM_CITANTES) { if (pag === 1) f(); break; }
               }
             } catch (e) { if (e.name === "AbortError") throw e; avisos.add("O OpenAlex não devolveu as citações agora; tente de novo em instantes."); }
-          }));
-        }
-        if (op.s2 && idS2()) {
-          tarefas.push(etapa(1, "Procurando quem citou a obra (Semantic Scholar)…", async (f) => {
-            try {
-              await espera(400);
-              const j = await pegar(urlS2Lista(BASE_S2, idS2(), "citations"));
-              const ps = ((j && j.data) || []).map((d) => d.citingPaper).filter((p) => p && p.title).sort((a, b) => (b.citationCount || 0) - (a.citationCount || 0));
-              G.info.totalCitantesS2 = ps.length;
-              for (const p of ps.slice(0, LIM_CITANTES)) ligar(G, adicionarObra(G, obraDeSemantic(p), 1), G.semente);
-            } catch (e) { if (e.name === "AbortError") throw e; avisos.add("O Semantic Scholar não respondeu (limite de uso compartilhado); o mapa usa o OpenAlex e o Crossref."); } finally { f(); }
           }));
         }
       }
@@ -895,11 +1008,99 @@ if (typeof document !== "undefined") {
       }
     }
 
+    /* ----- Semantic Scholar em segundo plano (referências, citações e vetores SPECTER2) ----- */
+    const ehLimite = (e) => /HTTP 429/.test(String(e && e.message));
+    async function buscarVetores(nos, id) {
+      const lista = nos.filter((n) => !vetores.has(n.chave) && (n.s2 || n.doi)).map((n) => [n, n.s2 || "DOI:" + n.doi]);
+      for (const grupo of pedacos(lista, 200)) {
+        if (id !== geracaoAtual) return;
+        const j = await pegar(String(BASE_S2).replace(/\/$/, "") + "/graph/v1/paper/batch?fields=paperId,embedding.specter_v2", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: grupo.map((x) => x[1]) }),
+        });
+        (Array.isArray(j) ? j : []).forEach((r, i) => {
+          if (!r) return;
+          const n = grupo[i][0];
+          if (r.paperId && !n.s2) { n.s2 = r.paperId; G.porS2.set(r.paperId, n.chave); }
+          const v = normalizarVetor(r.embedding && r.embedding.vector);
+          if (v) vetores.set(n.chave, v);
+        });
+      }
+    }
+
+    async function enriquecerS2(op, id) {
+      if (!op.s2) { statusS2.estado = "desligado"; atualizarStatus(); return; }
+      statusS2.estado = "carregando";
+      atualizarStatus();
+      const sem = G.nos.get(G.semente);
+      const idS2 = sem.s2 ? sem.s2 : sem.doi ? "DOI:" + sem.doi : "";
+      const antes = G.nos.size;
+      try {
+        if (idS2 && op.tras >= 1) {
+          const j = await pegar(urlS2Lista(BASE_S2, idS2, "references"));
+          if (id !== geracaoAtual) return;
+          for (const d of ((j && j.data) || []).slice(0, LIM_REFS)) if (d.citedPaper && d.citedPaper.title) ligar(G, G.semente, adicionarObra(G, obraDeSemantic(d.citedPaper), -1));
+        }
+        if (idS2 && op.frente >= 1) {
+          await espera(400);
+          const j = await pegar(urlS2Lista(BASE_S2, idS2, "citations"));
+          if (id !== geracaoAtual) return;
+          const ps = ((j && j.data) || []).map((d) => d.citingPaper).filter((p) => p && p.title).sort((a, b) => (b.citationCount || 0) - (a.citationCount || 0));
+          for (const p of ps.slice(0, LIM_CITANTES)) {
+            const ja = acharNo(G, sanear(obraDeSemantic(p)));
+            const vagas = [...G.nos.values()].filter((n) => n.ger === 1).length < LIM_CITANTES;
+            if (ja || vagas) ligar(G, adicionarObra(G, obraDeSemantic(p), 1), G.semente);
+          }
+        }
+        // Obras novas com DOI: o OpenAlex traz as referências (para ligar e expandir).
+        const semOA = [...G.nos.values()].filter((n) => n.doi && !n.oa);
+        if (semOA.length) for (const o of await doisOA(semOA.map((n) => n.doi))) { const ch = acharNo(G, o); if (ch) adicionarObra(G, o, G.nos.get(ch).ger); }
+        unirTextos(G);
+        if (id !== geracaoAtual) return;
+        await buscarVetores([...G.nos.values()], id);
+        statusS2.estado = "ok";
+      } catch (e) {
+        if (id !== geracaoAtual || e.name === "AbortError") return;
+        statusS2.estado = ehLimite(e) ? "limite" : "erro";
+      }
+      if (id !== geracaoAtual) return;
+      statusS2.vetores = vetores.size;
+      const novas = G.nos.size - antes;
+      if (novas || vetores.size) {
+        recalcular();
+        desenharChipsGeracao();
+        desenharLegenda();
+        atualizarResumo();
+        desenharDetalhe();
+        desenharLista();
+        if (disp === "rede") { ajustadoUmaVez = true; ajustadoFinal = !novas; iniciarRede(true); } else aplicarDisposicao(true);
+      }
+      atualizarStatus();
+      if (G.nos.size <= 1) mostrar("As bases não trouxeram referências nem citações desta obra. Isso é comum em livros e em obras sem DOI.", "alerta");
+      else if (novas && !msg.classList.contains("alerta")) mostrar(plural(novas, "obra nova veio", "obras novas vieram") + " do Semantic Scholar.");
+    }
+
+    // Quantas obras vieram de cada base (ao lado das caixas de seleção).
+    function atualizarStatus() {
+      const conta = { openalex: 0, crossref: 0, semantic: 0 };
+      for (const n of G.nos.values()) for (const b of n.bases || []) if (b in conta) conta[b]++;
+      const definir = (base, texto, titulo) => { const e = $("mapa-st-" + base); if (e) { e.textContent = texto; e.title = titulo || ""; e.hidden = !texto; } };
+      const temMapa = !!G.semente;
+      definir("openalex", temMapa ? plural(conta.openalex, "obra", "obras") : "");
+      definir("crossref", temMapa ? (usarCR.checked ? plural(conta.crossref, "obra", "obras") : "desligado") : "");
+      const s2 = statusS2.estado;
+      const vet = statusS2.vetores ? " · " + plural(statusS2.vetores, "vetor", "vetores") : "";
+      definir("semantic", !temMapa ? "" : s2 === "carregando" ? "carregando…" : s2 === "limite" ? "ignorado (limite de uso)" : s2 === "erro" ? "sem resposta" : s2 === "desligado" ? "desligado" : plural(conta.semantic, "obra", "obras") + vet,
+        s2 === "limite" ? "O limite compartilhado de uso do Semantic Scholar foi atingido. O mapa usa só o OpenAlex e o Crossref; tente de novo em alguns minutos." : vet ? "Vetores SPECTER2 usados para medir a similaridade semântica." : "");
+      const opt = selLigacoes.querySelector('option[value="semantica"]');
+      if (opt) opt.disabled = !vetores.size;
+    }
+
     /* ----- cálculo, agrupamento e disposição ----- */
     function recalcular() {
-      S = calcularSimilaridade(G, 6);
+      S = calcularSimilaridade(G, 6, vetores);
       E = arestas(G);
       LIG = ligacoesDe(G, E);
+      caminhos = caminhosAteSemente(G.semente, LIG);
       AG = agrupar(G, S, selAgrupar.value);
       extraTempo = null; extraGer = null;
     }
@@ -992,7 +1193,8 @@ if (typeof document !== "undefined") {
       const conta = new Map();
       for (const n of G.nos.values()) { const k = n.ger === null || n.ger === undefined ? "exp" : String(n.ger); conta.set(k, (conta.get(k) || 0) + 1); }
       const chaves = [...conta.keys()].filter((k) => k !== "0").sort((a, b) => (a === "exp" ? 99 : Number(a)) - (b === "exp" ? 99 : Number(b)));
-      if (!gersVisiveis) gersVisiveis = new Set(chaves);
+      if (!gersVisiveis) gersVisiveis = new Set();
+      for (const k of chaves) if (!gersConhecidas.has(k)) { gersConhecidas.add(k); gersVisiveis.add(k); }
       caixa.appendChild(el("span", "mapa-rotulo-pequeno", "Gerações:"));
       for (const k of chaves) {
         const b = el("button", "mapa-chip");
@@ -1092,7 +1294,10 @@ if (typeof document !== "undefined") {
       const vizFoco = new Set();
       if (foco) { vizFoco.add(foco); for (const x of LIG.cita.get(foco) || []) vizFoco.add(x); for (const x of LIG.citadaPor.get(foco) || []) vizFoco.add(x); }
       const temTexto = !!normTitulo(filtroTxt.value);
-      const realce = (n) => (temTexto ? bateTexto(n) : !foco || vizFoco.has(n.chave));
+      // Caminho de citações da obra em foco até a obra central.
+      const rota = foco && foco !== G.semente ? caminhoAte(caminhos, foco) : [];
+      const naRota = new Set(rota);
+      const realce = (n) => (temTexto ? bateTexto(n) : !foco || vizFoco.has(n.chave) || naRota.has(n.chave));
 
       // Eixos e colunas
       c.font = `12px ${tema.fonte}`;
@@ -1163,6 +1368,21 @@ if (typeof document !== "undefined") {
             }
           }
         }
+      } else if (modoLig === "semantica") {
+        const limiar = Number(selLimiar.value) || 0.82;
+        c.setLineDash([4, 4]);
+        for (const [i, j, w] of S.sem) {
+          if (w < limiar) continue;
+          const a = S.nos[i], b = S.nos[j];
+          if (!vset.has(a.chave) || !vset.has(b.chave)) continue;
+          const destaque = foco && (a.chave === foco || b.chave === foco);
+          c.strokeStyle = rgba(destaque ? "#8e5bb5" : tema.escuro ? "#c9d4e8" : "#3a4660", destaque ? 0.85 : foco ? 0.06 : 0.12 + Math.min(0.35, (w - limiar) * 3));
+          c.lineWidth = destaque ? 1.6 : 1;
+          c.beginPath();
+          const [x1, y1] = T(a.x, a.y), [x2, y2] = T(b.x, b.y);
+          c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke();
+        }
+        c.setLineDash([]);
       } else if (modoLig === "similaridade") {
         S.adj.forEach((m, i) => {
           const a = S.nos[i];
@@ -1179,6 +1399,18 @@ if (typeof document !== "undefined") {
             c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke();
           }
         });
+      }
+
+      // Caminho até a obra central (dourado), por cima das outras ligações.
+      if (rota.length > 1) {
+        c.strokeStyle = rgba("#c9962b", 0.95);
+        c.lineWidth = 3;
+        c.beginPath();
+        for (let i = 0; i + 1 < rota.length; i++) {
+          const a = G.nos.get(rota[i]), b = G.nos.get(rota[i + 1]);
+          if (vset.has(a.chave) && vset.has(b.chave)) curva(a, b);
+        }
+        c.stroke();
       }
 
       // Nós (os maiores por cima; a obra central por último)
@@ -1201,6 +1433,7 @@ if (typeof document !== "undefined") {
           c.lineWidth = 1; c.strokeStyle = rgba(tema.escuro ? "#000000" : "#ffffff", 0.85); c.stroke();
         }
         if (n.chave === G.semente) { c.beginPath(); c.arc(sx, sy, r + 4, 0, 2 * Math.PI); c.lineWidth = 3; c.strokeStyle = "#c9962b"; c.stroke(); }
+        if (naRota.has(n.chave) && n.chave !== foco && n.chave !== G.semente) { c.beginPath(); c.arc(sx, sy, r + 2.5, 0, 2 * Math.PI); c.lineWidth = 2; c.strokeStyle = "#c9962b"; c.stroke(); }
         if (n.chave === selecionado || (temTexto && ativo)) { c.beginPath(); c.arc(sx, sy, r + (n.chave === G.semente ? 8 : 3.5), 0, 2 * Math.PI); c.lineWidth = 2.2; c.strokeStyle = tema.destaque; c.stroke(); }
       }
       c.globalAlpha = 1;
@@ -1208,7 +1441,7 @@ if (typeof document !== "undefined") {
       // Rótulos "Sobrenome, ano", sem sobreposição
       const caixas = [];
       const candidatos = nos.filter((n) => realce(n)).sort((a, b) => {
-        const p = (n) => (n.chave === G.semente ? 1e9 : n.chave === selecionado || n.chave === sobre ? 1e8 : foco && vizFoco.has(n.chave) ? 1e6 + (n.citacoes || 0) : n.citacoes || 0);
+        const p = (n) => (n.chave === G.semente ? 1e9 : n.chave === selecionado || n.chave === sobre ? 1e8 : naRota.has(n.chave) ? 1e7 : foco && vizFoco.has(n.chave) ? 1e6 + (n.citacoes || 0) : n.citacoes || 0);
         return p(b) - p(a);
       });
       const maxRot = foco || temTexto ? 60 : Math.round(14 + 26 * Math.min(1, V.k));
@@ -1263,7 +1496,7 @@ if (typeof document !== "undefined") {
         b.type = "button";
         b.dataset.grupo = String(gr.id);
         b.setAttribute("aria-pressed", String(!gruposOcultos.has(gr.id)));
-        b.title = gruposOcultos.has(gr.id) ? "Mostrar este grupo" : "Ocultar este grupo";
+        b.title = gr.nome + " (" + plural(gr.n, "obra", "obras") + "). " + (gruposOcultos.has(gr.id) ? "Clique para mostrar." : "Clique para ocultar.");
         const p = el("span", "mapa-ponto"); p.style.background = gr.cor;
         b.append(p, el("span", "mapa-legenda-nome", gr.nome), el("span", "mapa-legenda-n", nf.format(gr.n)));
         li.appendChild(b);
@@ -1273,6 +1506,11 @@ if (typeof document !== "undefined") {
       if (selLigacoes.value === "citacoes") {
         const p = el("p", "mapa-legenda-ligas");
         p.innerHTML = `<span class="mapa-traco" style="background:${COR_CITOU}"></span>citou <span class="mapa-traco" style="background:${COR_CITADO}"></span>foi citada por`;
+        legenda.appendChild(p);
+      } else if (selLigacoes.value === "semantica") {
+        const p = el("p", "mapa-legenda-ligas");
+        p.innerHTML = '<span class="mapa-traco tracejado"></span>';
+        p.appendChild(document.createTextNode(vetores.size ? "similaridade semântica ≥ " + String(selLimiar.value).replace(".", ",") : "sem vetores SPECTER2 neste mapa"));
         legenda.appendChild(p);
       }
     }
@@ -1366,7 +1604,7 @@ if (typeof document !== "undefined") {
       const p = el("span", "mapa-ponto"); p.style.background = corNo(n);
       const txt = el("span", "mapa-item-texto");
       txt.appendChild(el("strong", "", n.titulo));
-      const meta = [textoAutores(n, 2), n.ano, compacto ? "" : n.fonte, `${nf.format(n.citacoes || 0)} citações`].filter(Boolean).join(" · ");
+      const meta = [textoAutores(n, 2), n.ano, compacto ? "" : n.fonte, plural(n.citacoes, "citação", "citações")].filter(Boolean).join(" · ");
       txt.appendChild(el("small", "", meta));
       b.append(p, txt);
       return b;
@@ -1420,7 +1658,7 @@ if (typeof document !== "undefined") {
         const li = el("li");
         if (temTexto && !bateTexto(n)) li.className = "apagado";
         const item = itemObra(n);
-        if (extra) item.querySelector("small").textContent += ` · ligada a ${nf.format(extra(n))} obras do mapa`;
+        if (extra) item.querySelector("small").textContent += " · ligada a " + plural(extra(n), "obra", "obras") + " do mapa";
         li.appendChild(item);
         frag.appendChild(li);
       }
@@ -1584,7 +1822,10 @@ if (typeof document !== "undefined") {
       dica.textContent = "";
       dica.appendChild(el("strong", "", n.titulo));
       dica.appendChild(el("span", "", [textoAutores(n, 3), n.ano].filter(Boolean).join(" · ")));
-      dica.appendChild(el("span", "", `${nf.format(n.citacoes || 0)} citações · ${rotuloGeracao(n.ger)}`));
+      dica.appendChild(el("span", "", plural(n.citacoes, "citação", "citações") + " · " + rotuloGeracao(n.ger)));
+      const rota = n.chave !== G.semente ? caminhoAte(caminhos, n.chave) : [];
+      if (rota.length > 2) dica.appendChild(el("span", "mapa-dica-rota", "Caminho até a obra central: " + plural(rota.length - 1, "passo", "passos")));
+      else if (n.chave !== G.semente && !rota.length) dica.appendChild(el("span", "mapa-dica-rota", "Sem ligação de citação com a obra central"));
       dica.hidden = false;
       const { L, A } = tamanho();
       const w = dica.offsetWidth, h = dica.offsetHeight;
@@ -1613,7 +1854,9 @@ if (typeof document !== "undefined") {
       else aplicarDisposicao(true);
       evento("agrupar-" + selAgrupar.value);
     });
-    selLigacoes.addEventListener("change", () => { desenharLegenda(); desenhar(); });
+    const selLimiar = $("mapa-limiar"), rotuloLimiar = $("mapa-limiar-rotulo");
+    selLigacoes.addEventListener("change", () => { rotuloLimiar.hidden = selLigacoes.value !== "semantica"; desenharLegenda(); desenhar(); });
+    selLimiar.addEventListener("change", () => { desenharLegenda(); desenhar(); });
     $("mapa-zoom-mais").addEventListener("click", () => zoom(1.3));
     $("mapa-zoom-menos").addEventListener("click", () => zoom(1 / 1.3));
     $("mapa-ajustar").addEventListener("click", () => ajustar(true));
@@ -1756,8 +1999,12 @@ if (typeof document !== "undefined") {
         desenharLista();
         atualizarResumo();
         if (disp === "rede") { ajustadoUmaVez = true; ajustadoFinal = true; iniciarRede(true); } else aplicarDisposicao(true);
-        mostrar(novas ? `${nf.format(novas)} obras novas ligadas a «${rotuloCurto(n)}» entraram no mapa.` : "Esta obra não trouxe obras novas ao mapa.", novas ? "" : "alerta");
+        mostrar(novas ? plural(novas, "obra nova ligada", "obras novas ligadas") + " a «" + rotuloCurto(n) + "» " + (novas === 1 ? "entrou" : "entraram") + " no mapa." : "Esta obra não trouxe obras novas ao mapa.", novas ? "" : "alerta");
         evento("expandir");
+        if (usarS2.checked && vetores.size) {
+          const id = geracaoAtual;
+          buscarVetores([...G.nos.values()], id).then(() => { if (id === geracaoAtual) { recalcular(); statusS2.vetores = vetores.size; atualizarStatus(); desenhar(); } }).catch(() => {});
+        }
       } catch (e) {
         if (e.name !== "AbortError") mostrar("Não foi possível expandir agora. Tente de novo em instantes.", "erro");
       } finally {
@@ -1868,7 +2115,7 @@ if (typeof document !== "undefined") {
         const b = el("button", "mapa-item");
         b.type = "button";
         const t = el("span", "mapa-item-texto");
-        t.append(el("strong", "", o.titulo), el("small", "", [textoAutores(o, 3), o.ano, o.fonte, `${nf.format(o.citacoes || 0)} citações`].filter(Boolean).join(" · ")));
+        t.append(el("strong", "", o.titulo), el("small", "", [textoAutores(o, 3), o.ano, o.fonte, plural(o.citacoes, "citação", "citações")].filter(Boolean).join(" · ")));
         b.appendChild(t);
         b.addEventListener("click", async () => {
           escolha.hidden = true;
@@ -1889,9 +2136,14 @@ if (typeof document !== "undefined") {
     async function gerar(obra, registroCR) {
       ocupado = true;
       const op = opcoes();
+      const gid = ++geracaoAtual;
       selecionado = ""; sobre = "";
       gruposOcultos.clear();
       gersVisiveis = null;
+      gersConhecidas = new Set();
+      vetores.clear();
+      statusS2.estado = op.s2 ? "carregando" : "desligado";
+      statusS2.vetores = 0;
       filtroDe.value = ""; filtroAte.value = ""; filtroCit.value = ""; filtroTxt.value = "";
       try {
         await montar(obra, registroCR, op);
@@ -1917,8 +2169,11 @@ if (typeof document !== "undefined") {
       ajustadoUmaVez = false; ajustadoFinal = false;
       if (disp === "rede") iniciarRede(); else aplicarDisposicao(false);
       const av = [...avisos];
-      if (G.nos.size <= 1) mostrar("As bases não trouxeram referências nem citações desta obra. Isso é comum em livros e em obras sem DOI.", "alerta");
+      if (G.nos.size <= 1 && !op.s2) mostrar("As bases não trouxeram referências nem citações desta obra. Isso é comum em livros e em obras sem DOI.", "alerta");
+      else if (G.nos.size <= 1) mostrar("O OpenAlex e o Crossref não trouxeram ligações desta obra; procurando no Semantic Scholar…");
       else mostrar(av.join(" "), av.length ? "alerta" : "");
+      atualizarStatus();
+      enriquecerS2(op, gid);
       area.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
       evento("gerar");
     }
@@ -1945,6 +2200,7 @@ if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     idOA, normTitulo, interpretarEntrada, rotuloCurto, rotuloGeracao, raioNo,
     obraDeOpenAlex, obraDeSemantic, obraDeCrossref, obraDeReferenciaCrossref,
+    plural, limparTexto, limparAutor, corrigirCaixaAlta, tituloComContexto, sanear, normalizarVetor, cosseno, caminhosAteSemente, caminhoAte,
     novoGrafo, adicionarObra, unirTextos, removerNo, limitarGeracao, palavrasDistintivas, acharNo, ligar, arestas, contarCandidatos,
     calcularSimilaridade, comunidades, agrupar, nomearGrupo, palavrasChave,
     layoutTempo, layoutGeracoes, criarSimulacao, ligacoesDe, tabelaCsv, urlOA, urlS2Lista, urlCrossrefObra, misturar,
