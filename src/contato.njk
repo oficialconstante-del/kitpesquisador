@@ -1,11 +1,67 @@
 ---
 layout: base.njk
 titulo: "Contato"
-descricao: "Fale com o responsável pelo site: sugestões, correções e dúvidas."
+descricao: "Fale com o responsável pelo site: dúvidas, sugestões, críticas e elogios."
 permalink: /contato/
+scripts:
+  - contato.js
 ---
 <h1>Contato</h1>
 <div class="texto">
-  <p>Para sugestões de ferramentas, correção de erros ou outros assuntos, escreva para <a href="mailto:{{ site.email }}">{{ site.email }}</a>.</p>
-  <p>Respondemos assim que possível. Ao relatar um erro, informe a ferramenta, o que você digitou e o resultado que esperava.</p>
+  <p>Use o formulário para tirar dúvidas, sugerir ferramentas, relatar erros, criticar ou elogiar. Respondemos assim que possível. Ao relatar um erro, informe a ferramenta, o que você digitou e o resultado que esperava.</p>
 </div>
+
+{% if site.formularioContato %}
+<form id="contato-form" class="contato-form" data-endpoint="{{ site.formularioContato }}" novalidate>
+  <div class="contato-campo">
+    <label for="contato-nome">Nome</label>
+    <input class="campo" id="contato-nome" name="nome" type="text" maxlength="100" autocomplete="name" required aria-describedby="erro-nome">
+    <p class="contato-erro" id="erro-nome"></p>
+  </div>
+  <div class="contato-campo">
+    <label for="contato-email">E-mail</label>
+    <input class="campo" id="contato-email" name="email" type="email" maxlength="254" autocomplete="email" required aria-describedby="erro-email">
+    <p class="contato-erro" id="erro-email"></p>
+  </div>
+  <div class="contato-campo">
+    <label for="contato-whatsapp">WhatsApp <span class="contato-opcional">(opcional)</span></label>
+    <input class="campo" id="contato-whatsapp" name="whatsapp" type="tel" maxlength="30" autocomplete="tel" placeholder="(47) 99999-9999" aria-describedby="erro-whatsapp">
+    <p class="contato-erro" id="erro-whatsapp"></p>
+  </div>
+  <div class="contato-campo">
+    <label for="contato-tipo">Tipo de mensagem</label>
+    <select class="campo" id="contato-tipo" name="tipo" required aria-describedby="erro-tipo">
+      <option value="">Escolha…</option>
+      <option>Dúvida</option>
+      <option>Sugestão</option>
+      <option>Crítica</option>
+      <option>Elogio</option>
+    </select>
+    <p class="contato-erro" id="erro-tipo"></p>
+  </div>
+  <div class="contato-campo">
+    <label for="contato-assunto">Assunto</label>
+    <input class="campo" id="contato-assunto" name="assunto" type="text" maxlength="120" required aria-describedby="erro-assunto">
+    <p class="contato-erro" id="erro-assunto"></p>
+  </div>
+  <div class="contato-campo">
+    <label for="contato-mensagem">Mensagem</label>
+    <textarea class="campo" id="contato-mensagem" name="mensagem" rows="7" maxlength="500" required aria-describedby="contato-contador erro-mensagem"></textarea>
+    <p class="contato-contador" id="contato-contador" aria-live="polite">0 de 500 caracteres</p>
+    <p class="contato-erro" id="erro-mensagem"></p>
+  </div>
+  {# Armadilha para robôs: campo escondido que pessoas não preenchem. #}
+  <div class="contato-armadilha" aria-hidden="true">
+    <label for="contato-site">Não preencha este campo</label>
+    <input id="contato-site" name="site" type="text" tabindex="-1" autocomplete="off">
+  </div>
+  <p class="aviso">Seu nome, e-mail, WhatsApp (se informado) e a mensagem são usados só para responder a você. Veja a <a href="/privacidade/">política de privacidade</a>.</p>
+  <button class="botao" id="contato-enviar" type="submit">Enviar mensagem</button>
+  <p class="contato-status" id="contato-status" role="status" aria-live="polite"></p>
+</form>
+<noscript><p class="aviso">O formulário precisa de JavaScript. Ative-o no navegador para enviar a mensagem.</p></noscript>
+{% else %}
+<div class="texto">
+  <p>Escreva para <a href="mailto:{{ site.email }}">{{ site.email }}</a>.</p>
+</div>
+{% endif %}
