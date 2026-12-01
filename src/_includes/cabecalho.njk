@@ -4,6 +4,10 @@
       <span class="marca-icone" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5.5 5.5"/><path d="M8 9h5M8 12h3"/></svg></span>
       <span class="marca-texto">{{ site.nome }}<small>{{ site.slogan }}</small></span>
     </a>
+    <button type="button" class="botao-aparencia" id="botao-aparencia" aria-haspopup="dialog" aria-controls="aparencia" hidden>
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.8-.9 1.8-1.9 0-.5-.2-.9-.5-1.3-.3-.3-.5-.8-.5-1.3 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10.5" cy="7.2" r="1.2"/><circle cx="15" cy="7.5" r="1.2"/></svg>
+      <span class="botao-aparencia-texto">Aparência</span>
+    </button>
     <nav aria-label="Principal">
       <ul class="menu">
         <li><a href="/"{% if page.url == "/" %} aria-current="page"{% endif %}>Buscador</a></li>
@@ -25,7 +29,32 @@
         <li><a href="/sobre/"{% if page.url == "/sobre/" %} aria-current="page"{% endif %}>Sobre</a></li>
         <li><a href="/contato/"{% if page.url == "/contato/" %} aria-current="page"{% endif %}>Contato</a></li>
       </ul>
-      <button type="button" class="botao-tema" id="botao-tema" aria-pressed="false" hidden>Modo escuro</button>
     </nav>
   </div>
 </header>
+<dialog id="aparencia" class="aparencia" aria-labelledby="aparencia-titulo">
+  <form method="dialog" class="aparencia-caixa">
+    <div class="aparencia-topo">
+      <h2 id="aparencia-titulo">Aparência</h2>
+      <button type="submit" class="aparencia-fechar" aria-label="Fechar">×</button>
+    </div>
+    <p class="aparencia-nota">A escolha fica salva só neste navegador.</p>
+    <fieldset class="aparencia-grupo">
+      <legend>Tema</legend>
+      <div class="aparencia-temas" id="aparencia-temas"></div>
+    </fieldset>
+    <fieldset class="aparencia-grupo">
+      <legend>Cor das letras</legend>
+      <div class="aparencia-opcoes" id="aparencia-letras"></div>
+      <p class="aparencia-nota" id="aparencia-letras-nota" hidden>No tema escuro as letras ficam sempre claras, para manter o contraste.</p>
+    </fieldset>
+    <fieldset class="aparencia-grupo">
+      <legend>Tamanho do texto</legend>
+      <div class="aparencia-opcoes" id="aparencia-fontes"></div>
+    </fieldset>
+    <div class="aparencia-rodape">
+      <button type="button" class="botao botao-secundario botao-pequeno" id="aparencia-padrao">Restaurar padrão</button>
+      <button type="submit" class="botao botao-pequeno">Pronto</button>
+    </div>
+  </form>
+</dialog>
