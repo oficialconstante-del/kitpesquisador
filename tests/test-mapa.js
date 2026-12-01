@@ -184,4 +184,57 @@ teste("limite por geração tira as menos citadas e limpa os índices", () => {
   assert.equal(M.arestas(G).length, 3);
 });
 
+teste("limpeza: tags, entidades, ISBN no autor, caixa alta e capítulo genérico", () => {
+  assert.equal(M.limparTexto("<i>Homo</i> &amp; <sup>2</sup> sapiens &mdash; uma hist&oacute;ria &#233;pica"), "Homo & 2 sapiens — uma história épica");
+  assert.equal(M.limparTexto("Fome &amp;amp; guerra &lt;em&gt;antiga&lt;/em&gt;"), "Fome & guerra antiga");
+  assert.equal(M.limparAutor("9780190630027; Stephen C. Russell"), "Stephen C. Russell");
+  assert.equal(M.limparAutor("978-0-19-063002-7, Ana Souza"), "Ana Souza");
+  assert.equal(M.limparAutor("Ana Souza"), "Ana Souza");
+  assert.equal(M.corrigirCaixaAlta("THE WORSHIP OF YHWH IN THE IRON AGE II"), "The worship of YHWH in the iron age II");
+  assert.equal(M.corrigirCaixaAlta("A HISTÓRIA DO BRASIL: COLÔNIA E IMPÉRIO"), "A história do brasil: Colônia e império");
+  assert.equal(M.corrigirCaixaAlta("CURTO TÍTULO"), "CURTO TÍTULO");
+  assert.equal(M.corrigirCaixaAlta("Already Mixed Case Title"), "Already Mixed Case Title");
+  assert.equal(M.tituloComContexto("Conclusion", "Cognitive Science and Ancient Israelite Religion"), "Conclusion (Cognitive Science and Ancient Israelite Religion)");
+  assert.equal(M.tituloComContexto("Introdução", ""), "Introdução");
+  assert.equal(M.tituloComContexto("Conclusion and outlook", "Livro"), "Conclusion and outlook");
+  const o = M.sanear({ titulo: "Conclusion", fonte: "<i>Cognitive Science</i> &amp; Religion", autores: [{ nome: "9780190630027; Stephen C. Russell" }] });
+  assert.equal(o.titulo, "Conclusion (Cognitive Science & Religion)");
+  assert.equal(o.autores[0].nome, "Stephen C. Russell");
+  assert.deepEqual(M.sanear(o), o);
+});
+
+teste("plural de citações e de obras", () => {
+  assert.equal(M.plural(1, "citação", "citações"), "1 citação");
+  assert.equal(M.plural(0, "citação", "citações"), "0 citações");
+  assert.equal(M.plural(1234, "obra", "obras"), "1.234 obras");
+});
+
+teste("caminho de citações até a obra central", () => {
+  const G = M.novoGrafo();
+  const s = M.adicionarObra(G, M.obraDeOpenAlex(w("W1", { referenced_works: ["W2"] })), 0);
+  G.semente = s;
+  const b = M.adicionarObra(G, M.obraDeOpenAlex(w("W2", { referenced_works: ["W3"] })), -1);
+  const c = M.adicionarObra(G, M.obraDeOpenAlex(w("W3")), -2);
+  const isolada = M.adicionarObra(G, M.obraDeOpenAlex(w("W9")), 2);
+  const pai = M.caminhosAteSemente(s, M.ligacoesDe(G, M.arestas(G)));
+  assert.deepEqual(M.caminhoAte(pai, c), [c, b, s]);
+  assert.deepEqual(M.caminhoAte(pai, isolada), []);
+});
+
+teste("similaridade semântica (SPECTER2) aproxima obras sem citações em comum", () => {
+  const G = M.novoGrafo();
+  const a = M.adicionarObra(G, { titulo: "Obra semântica A longa", bases: ["semantic"] }, 1);
+  const b = M.adicionarObra(G, { titulo: "Obra semântica B longa", bases: ["semantic"] }, 1);
+  const c = M.adicionarObra(G, { titulo: "Obra semântica C longa", bases: ["semantic"] }, 1);
+  const v = new Map([[a, M.normalizarVetor([1, 0.1, 0])], [b, M.normalizarVetor([0.95, 0.12, 0.02])], [c, M.normalizarVetor([0, 0, 1])]]);
+  assert.ok(Math.abs(M.cosseno(v.get(a), v.get(a)) - 1) < 1e-6);
+  assert.equal(M.normalizarVetor([]), null);
+  const S = M.calcularSimilaridade(G, 5, v);
+  const i = S.idx.get(a), j = S.idx.get(b), k = S.idx.get(c);
+  assert.ok(S.adj[i].get(j) > 0);
+  assert.ok(!S.adj[i].has(k));
+  assert.equal(S.sem.length, 1);
+  assert.ok(M.calcularSimilaridade(G, 5).sem.length === 0);
+});
+
 console.log("\n" + ok + " testes do mapa passaram.");
