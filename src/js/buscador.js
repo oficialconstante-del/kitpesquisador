@@ -4,7 +4,7 @@
    para poder ser testada em Node (npm test). */
 
 const POR_PAGINA = 25;
-const N_OPCOES = [25, 50, 100, 200]; // máximo de resultados por busca; acima de 25, várias páginas são carregadas de uma vez
+const N_OPCOES = [25, 50, 100, 200, 500, 1000]; // máximo de resultados por busca; acima de 25, várias páginas são carregadas de uma vez
 const MAX_REGISTROS = 10000; // limite de paginação do OpenAlex e do Crossref
 const MAX_REGISTROS_S2 = 1000; // a busca por relevância do Semantic Scholar vai até offset + limit = 1000
 const SELECT_OPENALEX =
@@ -605,6 +605,7 @@ function normalizarOpenAlex(w) {
     autores: (w.authorships || [])
       .map((a) => ({ nome: (a.author && a.author.display_name) || a.raw_author_name || "" }))
       .filter((a) => a.nome),
+    idsAutores: (w.authorships || []).map((a) => String((a.author && a.author.id) || "").split("/").pop()).filter((x) => /^A\d+$/.test(x)),
     fonte: fonte.display_name || "",
     ano: w.publication_year || null,
     tipo: rotuloTipo(w.type),
@@ -977,6 +978,50 @@ function indiceG(cit) {
   return g;
 }
 
+// Ordenação das obras já carregadas, feita no navegador. Valores ausentes vão para o fim e os empates
+// mantêm a ordem original (a relevância informada pelas bases).
+const ORDENS_LOCAIS = ["relevancia", "citacoes", "citano", "recentes", "antigas", "autor", "titulo", "formato", "tipo", "haut", "gaut", "aberto", "doi"];
+function sobrenomePrincipal(r) {
+  const a = (r.autores || [])[0];
+  if (!a) return "";
+  if (a.sobrenome) return a.sobrenome;
+  const nome = String(a.nome || "").trim();
+  if (nome.includes(",")) return nome.split(",")[0].trim();
+  const partes = nome.split(/\s+/);
+  return partes[partes.length - 1] || "";
+}
+function formatoObra(r) {
+  if (r.pdf) return 0; // PDF aberto
+  if (/livro|book|cap[ií]tulo|monografia/i.test(r.tipo || "")) return 1; // livro
+  return r.url ? 2 : 3; // página HTML
+}
+function ordenarResultados(rs, chave, anoAtual) {
+  const ano = anoAtual || new Date().getFullYear();
+  const nulo = (v) => v === null || v === undefined || Number.isNaN(v);
+  const desc = (f) => (a, b) => { const x = f(a), y = f(b); return nulo(x) && nulo(y) ? 0 : nulo(x) ? 1 : nulo(y) ? -1 : y - x; };
+  const asc = (f) => (a, b) => { const x = f(a), y = f(b); return nulo(x) && nulo(y) ? 0 : nulo(x) ? 1 : nulo(y) ? -1 : x - y; };
+  const txt = (f) => (a, b) => { const x = f(a), y = f(b); return !x && !y ? 0 : !x ? 1 : !y ? -1 : x.localeCompare(y, "pt-BR", { sensitivity: "base" }); };
+  const anoDe = (r) => (Number(r.ano) > 0 ? Number(r.ano) : null);
+  const cit = desc((r) => Number(r.citacoes) || 0);
+  const regras = {
+    citacoes: cit,
+    citano: desc((r) => (anoDe(r) ? (Number(r.citacoes) || 0) / Math.max(1, ano - anoDe(r) + 1) : null)),
+    recentes: desc(anoDe),
+    antigas: asc(anoDe),
+    autor: txt((r) => (sobrenomePrincipal(r) ? `${sobrenomePrincipal(r)} ${(r.autores[0] || {}).nome || ""}` : "")),
+    titulo: txt((r) => r.titulo),
+    formato: asc(formatoObra),
+    tipo: (a, b) => txt((r) => r.tipo)(a, b) || cit(a, b),
+    haut: desc((r) => r.hAutor),
+    gaut: desc((r) => r.gAutor),
+    aberto: asc((r) => (r.aberto || r.pdf ? 0 : 1)),
+    doi: asc((r) => (r.doi ? 0 : 1)),
+  };
+  const regra = regras[chave];
+  if (!regra) return rs.slice();
+  return rs.map((r, i) => [r, i]).sort((x, y) => regra(x[0], y[0]) || x[1] - y[1]).map((x) => x[0]);
+}
+
 // Métricas ao estilo do Publish or Perish, calculadas sobre os resultados dados.
 // `fontesPadrao`: bases usadas na busca, para as obras que não trazem a lista de bases.
 function calcularMetricas(rs, anoAtual, fontesPadrao) {
@@ -1040,7 +1085,7 @@ if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     temBusca, LICENCAS, orcidFormatar, mascararOrcid, orcidConfere, extrairDoi, normalizarIsbn, listaTermos, termoBusca,
     urlOpenAlexDoi, planejarFontes, contemTermo, posFiltrar, somarRemovidos, descreverPlano, crossrefRetratado,
-    N_OPCOES, SEM_CITACAO, indiceH, indiceG, calcularMetricas, linhasMetricas, textoMetricas,
+    N_OPCOES, SEM_CITACAO, ordenarResultados, ORDENS_LOCAIS, formatoObra, indiceH, indiceG, calcularMetricas, linhasMetricas, textoMetricas,
     POR_PAGINA, MAX_REGISTROS, PADRAO, TIPOS: TIPOS_BUSCA, AREAS, IDIOMAS, ORDENS,
     normalizarParametros, lerDaUrl, paraUrl, urlOpenAlex, urlCrossref, filtrosIgnoradosCrossref,
     urlSemantic, filtrosIgnoradosS2, filtrosIgnorados, maxRegistros, normalizarSemantic, AREAS_S2, MAX_REGISTROS_S2,
@@ -1427,6 +1472,8 @@ if (typeof document !== "undefined") {
         ["Ano", m.anoMin ? String(m.anoMin) : "—"],
         ["Idade (anos)", m.anosCitacao ? nf.format(m.anosCitacao) : "—"],
       ];
+      if (r.hAutor != null) linhas.push(["Índice h do 1º autor", nf.format(r.hAutor)]);
+      if (r.gAutor != null) linhas.push(["Índice g do 1º autor", nf.format(r.gAutor)]);
       for (const [k, v] of linhas) {
         const d = el("div");
         d.appendChild(el("dt", "", k));
@@ -1522,23 +1569,147 @@ if (typeof document !== "undefined") {
       return li;
     }
 
-    function desenharResultados(rs) {
-      paginaAtual = rs;
-      for (const r of rs) lista.appendChild(cartao(r));
-      lote.hidden = !rs.length;
+    // Obras carregadas da busca (todas as páginas trazidas das bases). A barra "Classificar por" e
+    // "Resultados por página" ordena e pagina essas obras no próprio navegador.
+    let carregados = [];
+    let ultimaBusca = { p: null, total: 0 };
+    let pagLocal = 1;
+    const selOrdem = $("ordem-resultados"), selPorPag = $("por-pagina"), barraRes = $("barra-resultados");
+    const navLocal = $("paginacao-local"), faixaExibida = $("faixa-exibida"), notaOrdem = $("ordem-nota");
+    const LS_POR_PAG = "kp_por_pagina";
+    try { const v = localStorage.getItem(LS_POR_PAG); if (v && selPorPag.querySelector(`option[value="${v}"]`)) selPorPag.value = v; } catch (e) { /* ok */ }
+    const porPagina = () => (selPorPag.value === "todos" ? Infinity : parseInt(selPorPag.value, 10) || POR_PAGINA);
+
+    function desenharResultados(rs, total) {
+      carregados = rs;
+      ultimaBusca.total = total || rs.length;
+      pagLocal = 1;
+      barraRes.hidden = !rs.length;
+      if (selOrdem.value === "haut" || selOrdem.value === "gaut") carregarIndicesAutores(selOrdem.value === "gaut").then(renderizar);
+      else renderizar();
+    }
+
+    function renderizar() {
+      const ordenados = ordenarResultados(carregados, selOrdem.value);
+      const pp = porPagina();
+      const paginas = Math.max(1, Math.ceil(ordenados.length / pp));
+      pagLocal = Math.min(Math.max(1, pagLocal), paginas);
+      const ini = pp === Infinity ? 0 : (pagLocal - 1) * pp;
+      const fatia = pp === Infinity ? ordenados : ordenados.slice(ini, ini + pp);
+      paginaAtual = fatia;
+      lista.textContent = "";
+      lista.style.counterReset = `resultado ${ini}`;
+      for (const r of fatia) lista.appendChild(cartao(r));
+      faixaExibida.textContent = ordenados.length
+        ? `Exibindo ${nf.format(ini + 1)}–${nf.format(ini + fatia.length)} de ${nf.format(ordenados.length)} ${ordenados.length === 1 ? "obra carregada" : "obras carregadas"}.`
+        : "";
+      navLocal.textContent = "";
+      if (paginas > 1) {
+        const ir = (n) => { pagLocal = n; renderizar(); barraRes.scrollIntoView({ behavior: "smooth", block: "start" }); };
+        const ant = el("button", "botao botao-secundario", "‹ Anterior");
+        ant.type = "button"; ant.disabled = pagLocal <= 1; ant.addEventListener("click", () => ir(pagLocal - 1));
+        const prox = el("button", "botao botao-secundario", "Próxima ›");
+        prox.type = "button"; prox.disabled = pagLocal >= paginas; prox.addEventListener("click", () => ir(pagLocal + 1));
+        navLocal.append(ant, el("span", "pagina-atual", `Página ${nf.format(pagLocal)} de ${nf.format(paginas)}`), prox);
+      }
+      lote.hidden = !fatia.length;
       atualizarLote();
-      enriquecerPdf(rs);
+      enriquecerPdf(fatia);
+    }
+
+    selOrdem.addEventListener("change", async () => {
+      pagLocal = 1;
+      notaOrdem.hidden = true;
+      if (selOrdem.value === "haut" || selOrdem.value === "gaut") await carregarIndicesAutores(selOrdem.value === "gaut");
+      renderizar();
+      if (window.kpEvento) window.kpEvento("busca-ordem-" + selOrdem.value);
+    });
+
+    selPorPag.addEventListener("change", () => {
+      try { localStorage.setItem(LS_POR_PAG, selPorPag.value); } catch (e) { /* ok */ }
+      pagLocal = 1;
+      const p = ultimaBusca.p;
+      const quer = selPorPag.value === "todos" ? N_OPCOES[N_OPCOES.length - 1] : porPagina();
+      // Se a página pedida é maior do que o que foi carregado e as bases têm mais obras, carrega mais.
+      if (p && quer > carregados.length && ultimaBusca.total > carregados.length && p.n < quer && !p.doi) {
+        const n = N_OPCOES.find((x) => x >= quer) || N_OPCOES[N_OPCOES.length - 1];
+        const novo = { ...p, n, pag: 1 };
+        campos.n.value = String(n);
+        history.pushState(null, "", paraUrl(novo));
+        executar(novo);
+        return;
+      }
+      renderizar();
+    });
+
+    // Índices h e g do primeiro autor de cada obra, pelo OpenAlex (só obras com autor identificado no OpenAlex).
+    // h vem do perfil do autor; g é calculado com as citações das até 200 obras mais citadas dele.
+    const cacheAutores = new Map();
+    async function carregarIndicesAutores(comG) {
+      const alvo = carregados;
+      const ids = [...new Set(alvo.map((r) => (r.idsAutores || [])[0]).filter(Boolean))];
+      const aplicar = () => { for (const r of alvo) { const d = cacheAutores.get((r.idsAutores || [])[0]); r.hAutor = d ? d.h : null; r.gAutor = d && d.g !== undefined ? d.g : null; } };
+      if (!ids.length) {
+        aplicar();
+        notaOrdem.textContent = "Nenhuma obra desta lista tem o autor identificado no OpenAlex. Marque o OpenAlex nas bases para usar esta ordem.";
+        notaOrdem.hidden = false;
+        return;
+      }
+      let chave = ""; try { chave = localStorage.getItem(CHAVE_LS) || ""; } catch (e) { /* ok */ }
+      const base = baseOpenAlex.replace(/\/$/, "") + "/";
+      const extra = chave ? `&api_key=${enc(chave)}` : "";
+      const faltamH = ids.filter((id) => !cacheAutores.has(id));
+      const faltamG = comG ? ids.filter((id) => !(cacheAutores.get(id) || {}).hasOwnProperty("g")) : [];
+      const etapas = Math.ceil(faltamH.length / 50) + faltamG.length;
+      const pid = etapas ? progIniciar(comG ? "Calculando índices h e g dos autores…" : "Buscando índices h dos autores…", etapas) : 0;
+      for (let i = 0; i < faltamH.length; i += 50) {
+        const grupo = faltamH.slice(i, i + 50);
+        try {
+          const r = await fetch(`${base}authors?filter=openalex_id:${grupo.join("|")}&per-page=50&select=id,summary_stats${extra}`);
+          if (r.ok) for (const a of (await r.json()).results || []) {
+            const id = String(a.id).split("/").pop();
+            cacheAutores.set(id, { ...(cacheAutores.get(id) || {}), h: (a.summary_stats || {}).h_index ?? null });
+          }
+        } catch (e) { /* segue sem este grupo */ }
+        for (const id of grupo) if (!cacheAutores.has(id)) cacheAutores.set(id, { h: null });
+        progFeito(pid);
+      }
+      await emParalelo(faltamG, 4, async (id) => {
+        try {
+          const r = await fetch(`${base}works?filter=author.id:${id}&sort=cited_by_count:desc&per-page=200&select=cited_by_count${extra}`);
+          const d = r.ok ? await r.json() : null;
+          cacheAutores.set(id, { ...(cacheAutores.get(id) || {}), g: d ? indiceG((d.results || []).map((w) => w.cited_by_count || 0)) : null });
+        } catch (e) { cacheAutores.set(id, { ...(cacheAutores.get(id) || {}), g: null }); }
+        progFeito(pid);
+      });
+      if (pid) progFim(pid);
+      aplicar();
+      const sem = alvo.filter((r) => (comG ? r.gAutor : r.hAutor) == null).length;
+      notaOrdem.textContent = sem ? `${nf.format(sem)} ${sem === 1 ? "obra não tem" : "obras não têm"} o primeiro autor identificado no OpenAlex e ${sem === 1 ? "fica" : "ficam"} no fim da lista.` : "";
+      notaOrdem.hidden = !sem;
+    }
+
+    async function emParalelo(itens, limite, fn) {
+      const saida = new Array(itens.length);
+      let i = 0;
+      await Promise.all(Array.from({ length: Math.min(limite, itens.length) }, async () => {
+        while (i < itens.length) {
+          const k = i++;
+          try { saida[k] = { status: "fulfilled", value: await fn(itens[k]) }; } catch (e) { saida[k] = { status: "rejected", reason: e }; }
+        }
+      }));
+      return saida;
     }
 
     function atualizarMetricas() {
       const marcadas = Array.from(selecionados.values());
-      const base = marcadas.length ? marcadas : paginaAtual;
+      const base = marcadas.length ? marcadas : carregados;
       const m = calcularMetricas(base, new Date().getFullYear(), fontesAtuais);
       painelMetricas.hidden = !m;
       if (!m) return;
       const escopo = marcadas.length
         ? `Calculadas sobre as ${nf.format(base.length)} obras selecionadas.`
-        : `Calculadas sobre as ${nf.format(base.length)} obras exibidas. Marque obras para ver as métricas só delas.`;
+        : `Calculadas sobre as ${nf.format(base.length)} obras carregadas nesta busca. Marque obras para ver as métricas só delas.`;
       $("metricas-escopo").textContent = escopo;
       const grade = $("metricas-grade");
       grade.textContent = "";
@@ -1667,7 +1838,7 @@ if (typeof document !== "undefined") {
       ant.type = "button"; ant.disabled = p.pag <= 1; ant.addEventListener("click", () => ir(p.pag - 1));
       const prox = el("button", "botao botao-secundario", "Próxima ›");
       prox.type = "button"; prox.disabled = p.pag >= maxPag; prox.addEventListener("click", () => ir(p.pag + 1));
-      paginacao.append(ant, el("span", "pagina-atual", `Página ${nf.format(p.pag)} de ${nf.format(maxPag)}`), prox);
+      paginacao.append(ant, el("span", "pagina-atual", `Bloco ${nf.format(p.pag)} de ${nf.format(maxPag)} nas bases (${POR_PAGINA} por base)`), prox);
     }
 
     let controle = null;
@@ -1703,6 +1874,11 @@ if (typeof document !== "undefined") {
       lista.textContent = "";
       paginacao.textContent = "";
       paginaAtual = [];
+      carregados = [];
+      ultimaBusca = { p, total: 0 };
+      barraRes.hidden = true;
+      navLocal.textContent = "";
+      notaOrdem.hidden = true;
       lote.hidden = true;
       painelMetricas.hidden = true;
       if (!temBusca(p)) { mostrarMensagem(""); return; }
@@ -1734,12 +1910,12 @@ if (typeof document !== "undefined") {
         const ignorados = p.doi ? [] : filtrosIgnorados({ ...p, fonte: f1 });
         let msg = p.doi
           ? `Obra localizada pelo DOI no ${NOMES_FONTE[f1]}.`
-          : `${nf.format(totalReal)} resultados no ${NOMES_FONTE[f1]}. Mostrando ${nf.format(ini)}–${nf.format(ini + resultados.length + ((removidos && Object.values(removidos).reduce((a, b) => a + b, 0)) || 0) - 1)}.`;
+          : `${nf.format(totalReal)} resultados no ${NOMES_FONTE[f1]}. Carregados ${nf.format(ini)}–${nf.format(ini + resultados.length + ((removidos && Object.values(removidos).reduce((a, b) => a + b, 0)) || 0) - 1)}.`;
         if (totalReal > total) msg += ` O ${NOMES_FONTE[f1]} só permite navegar pelos ${nf.format(maxRegistros(f1))} primeiros; refine a busca para ver outros.`;
         if (ignorados.length) msg += ` Filtros ignorados nesta fonte: ${ignorados.join(", ")}.`;
         if (nota) msg += " " + nota;
         mostrarMensagem(msg, "");
-        desenharResultados(resultados);
+        desenharResultados(resultados, total);
         desenharPaginacao(p, total);
       } catch (e) {
         if (e.name === "AbortError") return;
@@ -1812,7 +1988,8 @@ if (typeof document !== "undefined") {
           try { extras.push(await consultarPagina(fonte, { ...base, pag: n }, ctl, hoje, chave, true)); progFeito(pid); } catch (e) { if (ctl.signal.aborted) throw e; break; }
         }
       } else {
-        const rs = await Promise.allSettled(numeros.map((n) => consultarPagina(fonte, { ...base, pag: n }, ctl, hoje, chave, true).finally(() => progFeito(pid))));
+        // Até 4 páginas por vez, para não estourar o limite de requisições das bases em buscas grandes.
+        const rs = await emParalelo(numeros, 4, (n) => consultarPagina(fonte, { ...base, pag: n }, ctl, hoje, chave, true).finally(() => progFeito(pid)));
         if (ctl.signal.aborted) throw new DOMException("abortado", "AbortError");
         extras = rs.filter((x) => x.status === "fulfilled").map((x) => x.value);
       }
@@ -1925,7 +2102,7 @@ if (typeof document !== "undefined") {
         return;
       }
       const contagens = ok.map((o) => `${NOMES_FONTE[o.fonte]} (${nf.format(o.totalReal)})`);
-      let msg = `Busca combinada em ${juntarNomes(contagens)}. ${p.n > POR_PAGINA ? "Exibindo" : `Página ${nf.format(p.pag)}:`} ${nf.format(mescla.length)} ${mescla.length === 1 ? "obra" : "obras"}, sem repetições.`;
+      let msg = `Busca combinada em ${juntarNomes(contagens)}. ${p.n > POR_PAGINA ? "Carregadas" : `Bloco ${nf.format(p.pag)}:`} ${nf.format(mescla.length)} ${mescla.length === 1 ? "obra" : "obras"}, sem repetições.`;
       const ign = (p.doi ? [] : ok.map((o) => o.fonte))
         .map((f) => { const x = filtrosIgnorados({ ...p, fonte: f }); return x.length ? `no ${NOMES_FONTE[f]}, ${x.join(", ")}` : ""; })
         .filter(Boolean);
@@ -1933,7 +2110,7 @@ if (typeof document !== "undefined") {
       if (notaPlano) msg += " " + notaPlano;
       if (avisoFalhas) msg += " " + avisoFalhas;
       mostrarMensagem(msg, falhas.length ? "alerta" : "");
-      desenharResultados(mescla);
+      desenharResultados(mescla, somar(ok.map((o) => o.total)));
       desenharPaginacao(p, Math.max(...ok.map((o) => o.total)));
     }
 
