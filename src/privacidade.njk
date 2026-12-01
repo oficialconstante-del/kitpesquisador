@@ -28,6 +28,13 @@ permalink: /privacidade/
   {% endif %}
   <p>O site também pode usar o Google Search Console, que informa ao responsável pelo site como as páginas aparecem nas buscas do Google, a partir de dados do próprio Google, sem nenhum código instalado no seu navegador.</p>
 
+  <h2>Formulário de contato</h2>
+  {% if site.formularioContato %}
+  <p>Se você usar o formulário da página de <a href="/contato/">contato</a>, o nome, o e-mail, o WhatsApp (se informado), o tipo, o assunto e a mensagem são enviados a um serviço do Google (Google Apps Script e Planilhas Google) e usados apenas para responder a você. Ficam guardados enquanto forem necessários para essa resposta, e você pode pedir a exclusão pelo e-mail abaixo.</p>
+  {% else %}
+  <p>No momento, o site não coleta dados por formulário. Se passar a coletar, esta política será atualizada antes.</p>
+  {% endif %}
+
   <h2>Seus direitos (LGPD)</h2>
   <p>Conforme a Lei Geral de Proteção de Dados (Lei nº 13.709/2018), você pode solicitar informações sobre dados pessoais tratados, correção ou exclusão. Para isso, escreva para <a href="mailto:{{ site.email }}">{{ site.email }}</a>.</p>
 
