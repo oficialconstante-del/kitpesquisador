@@ -1486,3 +1486,19 @@ html.est-aberto { overflow: hidden; }
 .est-sem-cab { display: flex; justify-content: space-between; gap: 0.6rem; margin-bottom: 0.3rem; font-size: 0.88rem; color: var(--cor-texto-suave); }
 .est-sem-txt { display: block; line-height: 1.55; }
 .est-sem-txt mark { background: color-mix(in srgb, var(--cor-destaque) 28%, transparent); color: inherit; border-radius: 3px; padding: 0 0.1em; }
+
+/* Página de contato: formulário */
+.contato-form { max-width: 38rem; margin: var(--espaco-3) 0 var(--espaco-4); }
+.contato-campo { margin-bottom: var(--espaco-3); }
+.contato-campo label { display: block; font-family: var(--fonte-interface); font-weight: 600; font-size: 0.95rem; margin-bottom: var(--espaco-1); }
+.contato-campo textarea { min-height: 9rem; resize: vertical; }
+.contato-campo [aria-invalid="true"] { border-color: var(--cor-erro); }
+.contato-opcional { font-weight: 400; color: var(--cor-texto-suave); }
+.contato-contador { margin: var(--espaco-1) 0 0; font-family: var(--fonte-interface); font-size: 0.85rem; color: var(--cor-texto-suave); text-align: right; }
+.contato-contador.contato-excedeu { color: var(--cor-erro); font-weight: 600; }
+.contato-erro { margin: var(--espaco-1) 0 0; font-family: var(--fonte-interface); font-size: 0.88rem; color: var(--cor-erro); }
+.contato-erro:empty { display: none; }
+.contato-armadilha { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+.contato-status { margin: var(--espaco-3) 0 0; font-family: var(--fonte-interface); font-weight: 600; }
+.contato-status.ok { color: var(--cor-sucesso); }
+.contato-status.erro { color: var(--cor-erro); }
