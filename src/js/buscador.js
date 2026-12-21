@@ -1170,7 +1170,8 @@ if (typeof document !== "undefined") {
     const GRUPOS_FONTES = [
       ["Multidisciplinares", ["openalex", "crossref", "semantic"]],
       ["Brasil", ["bdtd", "oasisbr"]],
-      ["Acesso aberto e repositórios", ["doaj", "hal", "openaire", "zenodo", "datacite"]],
+      ["Acesso aberto", ["doaj", "hal", "openaire"]],
+      ["Repositórios e dados", ["zenodo", "datacite"]],
       ["Livros e fontes primárias", ["openlibrary", "internetarchive"]],
       ["Ciências da saúde", ["europepmc"]],
     ];
