@@ -54,12 +54,12 @@ document.addEventListener("DOMContentLoaded", function () {
 
   /* ---------- Perfis de bases ---------- */
   const PERFIS = {
-    padrao: ["openalex"],
+    padrao: ["openalex", "crossref"],
     brasil: ["bdtd", "oasisbr", "openalex"],
     saude: ["europepmc", "openalex"],
     livros: ["openlibrary", "internetarchive"],
     aberto: ["openalex", "doaj", "hal"],
-    limpar: ["openalex"],
+    limpar: ["openalex", "crossref"],
   };
   let oaDoPerfil = false; // "Somente acesso aberto" foi marcado pelo perfil, não pela pessoa
   function marcarAcessoAberto(marcado) {
