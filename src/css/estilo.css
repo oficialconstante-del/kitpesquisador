@@ -1557,3 +1557,15 @@ html.est-aberto { overflow: hidden; }
 .fonte-nome { font-size: 0.92rem; }
 .grupo-fonte .dica-fonte { font-size: 0.76rem; }
 .grupo-fonte label:has(input:checked) .fonte-nome { font-weight: 700; color: var(--cor-primaria-escura); }
+
+/* Painel único de filtros avançados: seções numeradas por importância */
+.filtros { margin-top: var(--espaco-3); padding: var(--espaco-3); border: 1px solid var(--cor-primaria); border-radius: var(--raio-pequeno); }
+.buscador fieldset.secao-filtros { min-width: 0; margin: 0 0 var(--espaco-3); padding: 0 0 var(--espaco-4); border: 0; border-bottom: 1px solid var(--cor-borda); }
+.secao-filtros > legend { float: left; width: 100%; display: flex; align-items: center; gap: var(--espaco-2); margin-bottom: var(--espaco-3); padding: 0; font-family: var(--fonte-interface); font-weight: 700; color: var(--cor-primaria-escura); }
+.secao-filtros > legend + * { clear: both; }
+.secao-num { display: inline-grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: var(--cor-primaria); color: #fff; font-size: 0.8rem; }
+.secao-filtros .marcadores, .secao-filtros .operadores { margin-top: var(--espaco-3); }
+.api-filtros summary { cursor: pointer; font-family: var(--fonte-interface); font-size: 0.9rem; }
+.rodape-filtros { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--espaco-3); margin-top: var(--espaco-3); }
+.rodape-filtros .buscas-recentes { margin: 0; }
+.rodape-filtros #limpar-filtros { margin-left: auto; }
