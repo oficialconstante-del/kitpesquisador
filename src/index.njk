@@ -18,41 +18,11 @@ scripts:
     <input id="q" name="q" type="search" placeholder="Ex.: historiografia do Brasil Império, filosofia da ciência, Popper" maxlength="300" autofocus>
     <button class="botao" type="submit">Buscar</button>
   </div>
-  <div class="operadores" role="group" aria-label="Inserir operador de busca no campo de termos" aria-describedby="dica-operadores">
-    <span class="operadores-rotulo">Inserir:</span>
-    <button type="button" class="botao botao-secundario botao-pequeno" title="Use em maiúsculas. Os operadores booleanos funcionam melhor no OpenAlex." data-op=" AND ">+ AND</button>
-    <button type="button" class="botao botao-secundario botao-pequeno" title="Use em maiúsculas. Os operadores booleanos funcionam melhor no OpenAlex." data-op=" OR ">+ OR</button>
-    <button type="button" class="botao botao-secundario botao-pequeno" title="Use em maiúsculas. Os operadores booleanos funcionam melhor no OpenAlex." data-op=" NOT ">+ NOT</button>
-    <button type="button" class="botao botao-secundario botao-pequeno" title="Use em maiúsculas. Os operadores booleanos funcionam melhor no OpenAlex." data-op="&quot;&quot;" data-cursor="-1">"Termo exato"</button>
-    <span id="dica-operadores" class="dica-fonte">Em maiúsculas; funcionam melhor no OpenAlex.</span>
-  </div>
-  <div class="escopo">
-    <label for="campo">Buscar em</label>
-    <select id="campo" aria-describedby="dica-campo"></select>
-    <span id="dica-campo" class="dica-fonte">Vale para o termo principal e as palavras-chave. Só o OpenAlex oferece esta escolha.</span>
-  </div>
   <div id="buscas-recentes" class="buscas-recentes" hidden>
     <span class="operadores-rotulo">Buscas recentes:</span>
     <span id="recentes-chips" class="recentes-chips"></span>
     <button type="button" id="recentes-limpar" class="botao-link">Limpar histórico</button>
   </div>
-
-  <div class="filtros" id="filtros">
-    <div class="topo-filtros">
-      <h2 class="titulo-filtros">Filtros <span id="filtros-contagem" class="selo" hidden></span></h2>
-      <button type="button" id="limpar-filtros" class="botao botao-secundario botao-pequeno" title="Restaura todos os filtros. O termo de busca e as bases marcadas são mantidos.">Limpar filtros</button>
-      <span id="limpar-aviso" class="dica-fonte" role="status"></span>
-    </div>
-    <div class="grade-filtros filtros-principais">
-      <div class="c3"><label for="de">Ano (de)</label><input id="de" type="number" inputmode="numeric" min="1000" max="2100" placeholder="2010"></div>
-      <div class="c3"><label for="ate">Ano (até)</label><input id="ate" type="number" inputmode="numeric" min="1000" max="2100" placeholder="2026"></div>
-      <div class="c3"><label for="idioma">Idioma</label><select id="idioma"></select></div>
-      <div class="c3"><label for="area">Área do conhecimento</label><select id="area"></select></div>
-    </div>
-    <div class="marcadores">
-      <label class="marcador"><input id="oa" type="checkbox"> Somente acesso aberto</label>
-      <label class="marcador campo-licenca" id="campo-licenca" hidden>Licença <select id="lic" aria-label="Licença aberta"></select></label>
-    </div>
 
     <div class="presets perfis-rapidos" role="group" aria-label="Perfis rápidos de bases">
       <span class="operadores-rotulo">Perfis rápidos:</span>
@@ -60,8 +30,7 @@ scripts:
       <button type="button" class="botao botao-secundario botao-pequeno" data-preset="brasil" title="Bases: BDTD, Oasisbr e OpenAlex">Brasil e teses</button>
       <button type="button" class="botao botao-secundario botao-pequeno" data-preset="aberto" title="Bases: OpenAlex, DOAJ e HAL, com “Somente acesso aberto” marcado">Acesso aberto</button>
     </div>
-
-    <div class="acordeoes">
+    <div class="acordeoes acordeao-bases">
       <section class="acordeao">
         <h3><button type="button" class="acordeao-botao" id="ac-bases-b" aria-expanded="false" aria-controls="ac-bases">Bases de dados (13) <span class="selo" id="ac-bases-n"></span></button></h3>
         <div class="acordeao-painel" id="ac-bases" role="region" aria-labelledby="ac-bases-b" hidden>
@@ -80,7 +49,39 @@ scripts:
           <p id="nota-fonte" class="aviso" hidden></p>
         </div>
       </section>
+    </div>
+    <div class="topo-filtros">
+      <h2 class="titulo-filtros"><button type="button" id="mais-filtros" class="botao botao-secundario botao-pequeno" aria-expanded="false" aria-controls="filtros">Mais filtros <span id="filtros-contagem" class="selo" hidden></span></button></h2>
+      <button type="button" id="limpar-filtros" class="botao botao-secundario botao-pequeno" title="Restaura todos os filtros. O termo de busca e as bases marcadas são mantidos.">Limpar filtros</button>
+      <span id="limpar-aviso" class="dica-fonte" role="status"></span>
+    </div>
 
+  <div class="filtros" id="filtros" hidden>
+  <div class="operadores" role="group" aria-label="Inserir operador de busca no campo de termos" aria-describedby="dica-operadores">
+    <span class="operadores-rotulo">Inserir:</span>
+    <button type="button" class="botao botao-secundario botao-pequeno" title="Use em maiúsculas. Os operadores booleanos funcionam melhor no OpenAlex." data-op=" AND ">+ AND</button>
+    <button type="button" class="botao botao-secundario botao-pequeno" title="Use em maiúsculas. Os operadores booleanos funcionam melhor no OpenAlex." data-op=" OR ">+ OR</button>
+    <button type="button" class="botao botao-secundario botao-pequeno" title="Use em maiúsculas. Os operadores booleanos funcionam melhor no OpenAlex." data-op=" NOT ">+ NOT</button>
+    <button type="button" class="botao botao-secundario botao-pequeno" title="Use em maiúsculas. Os operadores booleanos funcionam melhor no OpenAlex." data-op="&quot;&quot;" data-cursor="-1">"Termo exato"</button>
+    <span id="dica-operadores" class="dica-fonte">Em maiúsculas; funcionam melhor no OpenAlex.</span>
+  </div>
+  <div class="escopo">
+    <label for="campo">Buscar em</label>
+    <select id="campo" aria-describedby="dica-campo"></select>
+    <span id="dica-campo" class="dica-fonte">Vale para o termo principal e as palavras-chave. Só o OpenAlex oferece esta escolha.</span>
+  </div>
+    <div class="grade-filtros filtros-principais">
+      <div class="c3"><label for="de">Ano (de)</label><input id="de" type="number" inputmode="numeric" min="1000" max="2100" placeholder="2010"></div>
+      <div class="c3"><label for="ate">Ano (até)</label><input id="ate" type="number" inputmode="numeric" min="1000" max="2100" placeholder="2026"></div>
+      <div class="c3"><label for="idioma">Idioma</label><select id="idioma"></select></div>
+      <div class="c3"><label for="area">Área do conhecimento</label><select id="area"></select></div>
+    </div>
+    <div class="marcadores">
+      <label class="marcador"><input id="oa" type="checkbox"> Somente acesso aberto</label>
+      <label class="marcador campo-licenca" id="campo-licenca" hidden>Licença <select id="lic" aria-label="Licença aberta"></select></label>
+    </div>
+
+    <div class="acordeoes">
       <section class="acordeao">
         <h3><button type="button" class="acordeao-botao" id="ac-termos-b" aria-expanded="false" aria-controls="ac-termos">Termos e palavras-chave <span class="selo" id="ac-termos-n" hidden></span></button></h3>
         <div class="acordeao-painel" id="ac-termos" role="region" aria-labelledby="ac-termos-b" hidden>
@@ -120,7 +121,7 @@ scripts:
             <div class="c3"><label for="tipo">Tipo de documento</label><select id="tipo"></select></div>
             <div class="c2"><label for="issn">ISSN</label><input id="issn" type="text" inputmode="numeric" maxlength="9" placeholder="0000-0000"></div>
             <div class="c4"><label for="isbn">ISBN</label><input id="isbn" type="text" inputmode="numeric" maxlength="17" placeholder="10 ou 13 dígitos"></div>
-            <div class="c3"><label for="ord">Ordenar por</label><select id="ord"></select></div>
+            <div class="c3"><label for="ord">Ordem pedida às bases</label><select id="ord"></select></div>
             <div class="c3"><label for="n">Máximo de resultados</label><select id="n"></select></div>
           </div>
           <div class="marcadores">
@@ -146,6 +147,7 @@ scripts:
 
 <noscript><p class="mensagem alerta">O buscador precisa de JavaScript. Ative-o no navegador para pesquisar.</p></noscript>
 
+<div id="ancora-resultados"></div>
 <div id="progresso" class="progresso" hidden>
   <div class="progresso-topo"><span id="progresso-rotulo">Carregando…</span><span id="progresso-pct" aria-hidden="true">0%</span></div>
   <div id="progresso-trilho" class="progresso-trilho" role="progressbar" aria-label="Progresso do carregamento" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="progresso-barra" class="progresso-barra"></div></div>
@@ -154,11 +156,15 @@ scripts:
 <h2 id="titulo-resultados" class="so-leitor-de-tela">Resultados da busca</h2>
 <div id="barra-resultados" class="barra-resultados" hidden>
   <div class="barra-resultados-campos">
-    <div class="ordem-bloco" role="group" aria-labelledby="ordem-titulo">
-      <div class="ordem-topo">
-        <span id="ordem-titulo" class="ordem-titulo">Classificar por</span>
-        <button type="button" class="chip-ordem" data-ordem="relevancia" aria-pressed="true">Relevância (ordem das bases)</button>
+    <div class="ordem-bloco">
+      <div class="campo-inline">
+        <label for="ordem-menu">Ordenar por</label>
+        <select id="ordem-menu"></select>
       </div>
+      <details class="ordem-avancada">
+        <summary>Combinar critérios</summary>
+        <div>
+        <button type="button" class="chip-ordem" data-ordem="relevancia" aria-pressed="true">Relevância (ordem das bases)</button>
       <p class="ordem-dica">Clique em um ou mais critérios. A ordem dos cliques define a prioridade: cada critério desempata o anterior. Clique de novo para remover.</p>
       <div id="criterios" class="ordem-grupos">
         <div class="ordem-grupo"><span class="ordem-grupo-rotulo">Impacto</span>
@@ -181,6 +187,8 @@ scripts:
         </div>
       </div>
       <p id="ordem-resumo" class="ordem-resumo" aria-live="polite"></p>
+        </div>
+      </details>
     </div>
     <div class="campo-inline">
       <label for="por-pagina">Resultados por página</label>
@@ -242,7 +250,7 @@ scripts:
     <li>Comece pela opção "Título e resumo", que é mais precisa. Se vierem poucos resultados, tente "Texto completo".</li>
     <li>Para literatura em português, filtre o idioma e experimente "Com autor em instituição brasileira".</li>
     <li>Em "Mais citados", resultados antigos tendem a aparecer primeiro, pois tiveram mais tempo para serem citados.</li>
-    <li>Nos grupos recolhíveis de filtros (Termos, Autoria e Instituição, Métricas e Publicação) há campos para <strong>autor</strong>, <strong>palavras do título</strong>, <strong>publicação</strong> (periódico ou editora), <strong>ISSN</strong> e <strong>palavras-chave</strong>; eles podem ser usados com ou sem o termo geral. Cada base aplica os que oferece e a página avisa quais foram ignorados.</li>
+    <li>Em <strong>Mais filtros</strong>, os grupos Termos, Autoria e Instituição e Métricas e Publicação têm campos para <strong>autor</strong>, <strong>palavras do título</strong>, <strong>publicação</strong> (periódico ou editora), <strong>ISSN</strong> e <strong>palavras-chave</strong>; eles podem ser usados com ou sem o termo geral. Cada base aplica os que oferece e a página avisa quais foram ignorados.</li>
     <li>Com "Máximo de resultados" em 50, 100 ou 200, a busca carrega várias páginas de uma vez (sem paginação) e o painel <strong>Métricas de citação</strong> mostra obras, citações, citações por ano, h-index, g-index e outras medidas dessas obras. Marque obras para calcular só as delas.</li>
     <li>Cole um <strong>DOI</strong> (puro ou em link) para localizar a obra direto no OpenAlex, no Crossref e no DataCite. <strong>ORCID</strong>, <strong>instituição (nome ou ROR)</strong>, <strong>agência de fomento</strong> e <strong>ISBN</strong> refinam a busca por autoria e edição; cada base aplica os filtros que oferece e a barra de status avisa os ignorados.</li>
     <li><strong>Excluir termos</strong> descarta obras com essas palavras no título ou no resumo. <strong>Mínimo de citações</strong> pula as bases sem dados de citação (BDTD, DOAJ, HAL e Zenodo). "Excluir obras retratadas" vem marcado: a verificação vale para OpenAlex, Crossref e Europe PMC.</li>
