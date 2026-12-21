@@ -23,20 +23,28 @@ scripts:
     <button class="botao" type="submit">Buscar</button>
   </div>
 
-  <div class="operadores operadores-topo" id="operadores" hidden role="group" aria-label="Inserir operador de busca no campo de termos" aria-describedby="dica-operadores">
-    <span class="operadores-rotulo">Inserir no campo de busca:</span>
-    <button type="button" class="botao botao-secundario botao-pequeno" title="Use em maiúsculas. Os operadores booleanos funcionam melhor no OpenAlex." data-op=" AND ">+ AND</button>
-    <button type="button" class="botao botao-secundario botao-pequeno" title="Use em maiúsculas. Os operadores booleanos funcionam melhor no OpenAlex." data-op=" OR ">+ OR</button>
-    <button type="button" class="botao botao-secundario botao-pequeno" title="Use em maiúsculas. Os operadores booleanos funcionam melhor no OpenAlex." data-op=" NOT ">+ NOT</button>
-    <button type="button" class="botao botao-secundario botao-pequeno" title="Use em maiúsculas. Os operadores booleanos funcionam melhor no OpenAlex." data-op="&quot;&quot;" data-cursor="-1">"Termo exato"</button>
-    <span id="dica-operadores" class="dica-fonte">Em maiúsculas; funcionam melhor no OpenAlex.</span>
-  </div>
-
-  <div class="grade-filtros filtros-basicos">
-    <div class="c2"><label for="de">Ano (de)</label><input id="de" type="number" inputmode="numeric" min="1000" max="2100" placeholder="2010"></div>
-    <div class="c2"><label for="ate">Ano (até)</label><input id="ate" type="number" inputmode="numeric" min="1000" max="2100" placeholder="2026"></div>
-    <div class="c4"><label for="idioma">Idioma</label><select id="idioma"></select></div>
-    <div class="c4 basico-oa"><label class="marcador"><input id="oa" type="checkbox"> Somente acesso aberto</label></div>
+  <div class="cartoes-basicos">
+    <div class="cartao-basico" role="group" aria-labelledby="t-periodo">
+      <p class="cartao-basico-titulo" id="t-periodo">Período</p>
+      <div class="grade-filtros">
+        <div class="c6"><label for="de">Ano (de)</label><input id="de" type="number" inputmode="numeric" min="1000" max="2100" placeholder="2010"></div>
+        <div class="c6"><label for="ate">Ano (até)</label><input id="ate" type="number" inputmode="numeric" min="1000" max="2100" placeholder="2026"></div>
+      </div>
+    </div>
+    <div class="cartao-basico operadores" id="operadores" role="group" aria-labelledby="t-operadores" aria-describedby="dica-operadores">
+      <p class="cartao-basico-titulo" id="t-operadores">Operadores booleanos</p>
+      <div class="botoes-operadores">
+        <button type="button" class="botao botao-secundario botao-pequeno" title="Use em maiúsculas. Os operadores booleanos funcionam melhor no OpenAlex." data-op=" AND ">+ AND</button>
+        <button type="button" class="botao botao-secundario botao-pequeno" title="Use em maiúsculas. Os operadores booleanos funcionam melhor no OpenAlex." data-op=" OR ">+ OR</button>
+        <button type="button" class="botao botao-secundario botao-pequeno" title="Use em maiúsculas. Os operadores booleanos funcionam melhor no OpenAlex." data-op=" NOT ">+ NOT</button>
+        <button type="button" class="botao botao-secundario botao-pequeno" title="Use em maiúsculas. Os operadores booleanos funcionam melhor no OpenAlex." data-op="&quot;&quot;" data-cursor="-1">"Termo exato"</button>
+      </div>
+      <span id="dica-operadores" class="dica-fonte">Em maiúsculas; funcionam melhor no OpenAlex.</span>
+    </div>
+    <div class="cartao-basico" role="group" aria-labelledby="t-acesso">
+      <p class="cartao-basico-titulo" id="t-acesso">Acesso</p>
+      <label class="marcador"><input id="oa" type="checkbox"> Somente acesso aberto</label>
+    </div>
   </div>
 
     <div class="acordeoes acordeao-bases">
@@ -72,8 +80,9 @@ scripts:
     <fieldset class="secao-filtros" id="ac-recorte">
       <legend><span class="secao-num" aria-hidden="true">2</span> Recorte <span class="selo" id="ac-recorte-n" hidden></span></legend>
       <div class="grade-filtros">
-        <div class="c6"><label for="tipo">Tipo de documento</label><select id="tipo"></select></div>
-        <div class="c6"><label for="area">Área do conhecimento</label><select id="area"></select></div>
+        <div class="c4"><label for="idioma">Idioma</label><select id="idioma"></select></div>
+        <div class="c4"><label for="tipo">Tipo de documento</label><select id="tipo"></select></div>
+        <div class="c4"><label for="area">Área do conhecimento</label><select id="area"></select></div>
       </div>
       <div class="marcadores">
         <label class="marcador campo-licenca" id="campo-licenca" hidden>Licença <select id="lic" aria-label="Licença aberta"></select></label>
