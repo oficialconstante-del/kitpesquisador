@@ -1570,3 +1570,9 @@ html.est-aberto { overflow: hidden; }
 .rodape-filtros .buscas-recentes { margin: 0; }
 .rodape-filtros #limpar-filtros { margin-left: auto; }
 .marcar-todas { margin-top: var(--espaco-3); }
+
+/* Subabas do buscador: busca simples e busca avançada */
+.abas-busca { display: flex; gap: var(--espaco-2); margin-bottom: var(--espaco-3); border-bottom: 2px solid var(--cor-borda); }
+.abas-busca[hidden], .titulo-filtros[hidden] { display: none; }
+.abas-busca button { margin-bottom: -2px; padding: var(--espaco-2) var(--espaco-3); border: 0; border-bottom: 3px solid transparent; background: none; font-family: var(--fonte-interface); font-weight: 700; color: inherit; cursor: pointer; }
+.abas-busca button[aria-pressed="true"] { border-bottom-color: var(--cor-primaria); color: var(--cor-primaria-escura); }
