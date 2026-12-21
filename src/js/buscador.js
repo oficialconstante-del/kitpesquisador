@@ -1166,16 +1166,40 @@ if (typeof document !== "undefined") {
       }
     }
     const caixaFontes = $("fontes");
-    for (const f of FONTES) {
+    // As bases aparecem em pequenos cartões por tipo; base sem grupo cai em "Outras".
+    const GRUPOS_FONTES = [
+      ["Multidisciplinares", ["openalex", "crossref", "semantic"]],
+      ["Brasil", ["bdtd", "oasisbr"]],
+      ["Acesso aberto e repositórios", ["doaj", "hal", "openaire", "zenodo", "datacite"]],
+      ["Livros e fontes primárias", ["openlibrary", "internetarchive"]],
+      ["Ciências da saúde", ["europepmc"]],
+    ];
+    const agrupadas = GRUPOS_FONTES.flatMap((g) => g[1]);
+    GRUPOS_FONTES.push(["Outras", FONTES.map((f) => f.valor).filter((v) => !agrupadas.includes(v))]);
+    const cartoesFontes = new Map();
+    for (const [titulo, valores] of GRUPOS_FONTES) {
+      if (!valores.length) continue;
+      const g = el("div", "grupo-fonte");
+      g.setAttribute("role", "group");
+      g.setAttribute("aria-label", titulo);
+      g.appendChild(el("p", "grupo-fonte-titulo", titulo));
+      caixaFontes.appendChild(g);
+      valores.forEach((v) => cartoesFontes.set(v, g));
+    }
+    for (const v of agrupadas.concat(GRUPOS_FONTES[GRUPOS_FONTES.length - 1][1])) {
+      const f = FONTES.find((x) => x.valor === v);
+      if (!f) continue;
       const l = document.createElement("label");
       l.className = "marcador";
       const i = document.createElement("input");
       i.type = "checkbox"; i.name = "fonte"; i.value = f.valor;
       const dica = document.createElement("span");
       dica.className = "dica-fonte";
-      dica.textContent = `(${f.dica})`;
-      l.append(i, ` ${f.rotulo} `, dica);
-      caixaFontes.appendChild(l);
+      dica.textContent = f.dica;
+      const texto = el("span", "fonte-texto");
+      texto.append(el("span", "fonte-nome", f.rotulo), dica);
+      l.append(i, texto);
+      cartoesFontes.get(v).appendChild(l);
     }
     const fontesMarcadas = () => Array.from(caixaFontes.querySelectorAll("input:checked")).map((i) => i.value);
     function marcarFontes(lista) {
