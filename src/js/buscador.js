@@ -1299,7 +1299,7 @@ if (typeof document !== "undefined") {
     campos.doi.addEventListener("change", () => { const d = extrairDoi(campos.doi.value); if (d) campos.doi.value = d; });
 
     function atualizarSeloFiltros() {
-      const n = contarFiltros({ ...lerFormulario(), fontes: PADRAO.fontes, de: "", ate: "", idioma: "", oa: false }); // só o que fica na busca avançada
+      const n = contarFiltros({ ...lerFormulario(), fontes: PADRAO.fontes, de: "", ate: "", oa: false }); // só o que fica na busca avançada
       seloFiltros.hidden = !n;
       seloFiltros.textContent = n === 1 ? "1 ativo" : `${n} ativos`;
     }
