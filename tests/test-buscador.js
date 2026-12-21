@@ -276,7 +276,8 @@ teste("lista ABNT sai em ordem alfabética e termina com quebra de linha", () =>
 teste("contagem de filtros ativos para o selo do painel", () => {
   assert.equal(B.contarFiltros(B.normalizarParametros({ q: "x" })), 0);
   assert.equal(B.contarFiltros(B.normalizarParametros({ q: "x", de: "2000", ate: "2020", oa: "1", idioma: "pt" })), 4);
-  assert.equal(B.contarFiltros(B.normalizarParametros({ q: "x", fonte: "openalex,crossref" })), 1);
+  assert.deepEqual(B.PADRAO.fontes, ["openalex", "crossref"]);
+  assert.equal(B.contarFiltros(B.normalizarParametros({ q: "x", fonte: "openalex,hal" })), 1);
 });
 
 // ---------- campos específicos (autor, título, publicação, ISSN, palavras-chave) ----------
