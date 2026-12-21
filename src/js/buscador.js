@@ -1539,24 +1539,28 @@ if (typeof document !== "undefined") {
       }
 
       const acoes = el("div", "acoes");
-      acoes.appendChild(botaoCopiar("Copiar referência (ABNT, rascunho)", () => referenciaAbnt(r)));
+      // Referência ABNT e as ações ligadas a ela só aparecem depois de "Exibir referência ABNT".
+      const painelRef = el("div", "ref-painel");
+      painelRef.hidden = true;
+      painelRef.id = "ref-abnt-" + (++contadorAbnt);
       const blocoAbnt = el("p", "ref-abnt");
-      blocoAbnt.hidden = true;
-      blocoAbnt.id = "ref-abnt-" + (++contadorAbnt);
       const verAbnt = el("button", "botao botao-secundario botao-pequeno", "Exibir referência ABNT");
       verAbnt.type = "button";
       verAbnt.setAttribute("aria-expanded", "false");
-      verAbnt.setAttribute("aria-controls", blocoAbnt.id);
+      verAbnt.setAttribute("aria-controls", painelRef.id);
       verAbnt.addEventListener("click", () => {
-        const abrir = blocoAbnt.hidden;
+        const abrir = painelRef.hidden;
         if (abrir && !blocoAbnt.textContent) blocoAbnt.textContent = referenciaAbnt(r);
-        blocoAbnt.hidden = !abrir;
+        painelRef.hidden = !abrir;
         verAbnt.setAttribute("aria-expanded", String(abrir));
         verAbnt.textContent = abrir ? "Ocultar referência ABNT" : "Exibir referência ABNT";
       });
       acoes.appendChild(verAbnt);
-      if (r.doi) acoes.appendChild(botaoCopiar("Copiar DOI", () => r.doi));
-      acoes.appendChild(botaoLista(r));
+      const acoesRef = el("div", "acoes");
+      acoesRef.appendChild(botaoCopiar("Copiar referência (ABNT, rascunho)", () => referenciaAbnt(r)));
+      if (r.doi) acoesRef.appendChild(botaoCopiar("Copiar DOI", () => r.doi));
+      acoesRef.appendChild(botaoLista(r));
+      painelRef.append(blocoAbnt, acoesRef);
       acoes.appendChild(botaoPdf(r));
       acoes.appendChild(botaoVer(r));
       acoes.appendChild(botaoStudio(r));
@@ -1574,7 +1578,7 @@ if (typeof document !== "undefined") {
         acoes.appendChild(a);
       }
       corpo.appendChild(acoes);
-      corpo.appendChild(blocoAbnt);
+      corpo.appendChild(painelRef);
       li.appendChild(corpo);
       li.appendChild(cartaoMetricasObra(r));
       return li;
