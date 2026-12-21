@@ -39,20 +39,17 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   /* ---------- "Filtros avançados" ---------- */
-  const botaoFiltros = $("mais-filtros"), painelFiltros = $("filtros");
-  function mostrarFiltros(abrir) {
-    botaoFiltros.setAttribute("aria-expanded", String(abrir));
-    painelFiltros.hidden = !abrir;
-    $("abas-busca").hidden = !abrir;
-    botaoFiltros.parentElement.hidden = abrir; // na subaba avançada, quem troca de modo são as abas
+  const painelFiltros = $("filtros");
+  function mostrarFiltros(avancada) {
+    painelFiltros.hidden = !avancada;
+    $("aba-simples").setAttribute("aria-pressed", String(!avancada));
+    $("aba-avancada").setAttribute("aria-pressed", String(avancada));
   }
   // #busca-avancada no endereço abre direto a subaba.
   function trocarModo(avancada) {
     mostrarFiltros(avancada);
     history.replaceState(null, "", location.pathname + location.search + (avancada ? "#busca-avancada" : ""));
-    (avancada ? $("aba-avancada") : botaoFiltros).focus();
   }
-  botaoFiltros.addEventListener("click", () => trocarModo(true));
   $("aba-avancada").addEventListener("click", () => trocarModo(true));
   $("aba-simples").addEventListener("click", () => trocarModo(false));
 
