@@ -21,17 +21,26 @@ document.addEventListener("DOMContentLoaded", function () {
   }
   document.querySelectorAll(".acordeao-botao").forEach((b) => b.addEventListener("click", () => alternar(b)));
 
+  // Um campo conta como filtro ativo quando difere do padrão.
+  function preenchido(c) {
+    if (c.type === "checkbox") return c.checked !== c.defaultChecked; // "Excluir retratadas" vem marcado
+    if (c.id === "kwop") return false; // só muda a combinação das palavras-chave
+    if (c.id === "n" || c.id === "ord") return c.value !== String(PADRAO[c.id]);
+    return c.value.trim() !== "";
+  }
+  const GRUPOS = ["ac-termos", "ac-autoria", "ac-metricas"];
+  const ativosDe = (grupo) => Array.from($(grupo).querySelectorAll("input, select")).filter(preenchido).length;
+  function atualizarContadores() {
+    for (const g of GRUPOS) {
+      const n = ativosDe(g), selo = $(g + "-n");
+      selo.hidden = !n;
+      selo.textContent = n === 1 ? "1 ativo" : `${n} ativos`;
+    }
+  }
+
   // Abre sozinhos os grupos que já têm algum filtro ativo (por exemplo, vindo da URL).
   function abrirAtivos() {
-    document.querySelectorAll(".acordeao").forEach((ac) => {
-      const botao = ac.querySelector(".acordeao-botao");
-      if (botao.id === "ac-bases-b") return;
-      const ativo = Array.from(ac.querySelectorAll("input, select")).some((c) => {
-        if (c.type === "checkbox") return c.id === "retr" ? !c.checked : c.checked;
-        return c.id !== "kwop" && c.value !== "" && c.value !== c.defaultValue && c.id !== "n" && c.id !== "ord" ? true : (c.id === "n" || c.id === "ord") && c.selectedIndex > 0;
-      });
-      if (ativo) alternar(botao, true);
-    });
+    for (const g of GRUPOS) if (ativosDe(g)) alternar($(g + "-b"), true);
     if (marcadas().join() !== "openalex") alternar($("ac-bases-b"), true);
   }
 
@@ -41,8 +50,21 @@ document.addEventListener("DOMContentLoaded", function () {
     brasil: ["bdtd", "oasisbr", "openalex"],
     saude: ["europepmc", "openalex"],
     livros: ["openlibrary", "internetarchive"],
+    aberto: ["openalex", "doaj", "hal"],
     limpar: ["openalex"],
   };
+  let oaDoPerfil = false; // "Somente acesso aberto" foi marcado pelo perfil, não pela pessoa
+  function marcarAcessoAberto(marcado) {
+    $("oa").checked = marcado;
+    $("oa").dispatchEvent(new Event("change", { bubbles: true }));
+  }
+  // Resumo no cabeçalho do acordeão: "1 marcada: OpenAlex".
+  function resumoBases() {
+    const fs = marcadas();
+    const nomes = fs.map((f) => NOMES_FONTE[f]);
+    const lista = fs.length === todasFontes().length ? "todas" : nomes.length > 2 ? `${nomes.slice(0, 2).join(", ")} +${nomes.length - 2}` : nomes.join(", ");
+    return `${fs.length} marcada${fs.length === 1 ? "" : "s"}: ${lista}`;
+  }
   function aplicarFontes(lista) {
     const todas = todasFontes();
     todas.forEach((i) => { i.checked = lista.includes(i.value); });
@@ -54,17 +76,23 @@ document.addEventListener("DOMContentLoaded", function () {
     const todas = todasFontes().map((i) => i.value).sort().join();
     document.querySelectorAll("[data-preset]").forEach((b) => {
       const alvo = b.dataset.preset === "todas" ? todas : (PERFIS[b.dataset.preset] || []).slice().sort().join();
-      b.classList.toggle("ativo", b.dataset.preset !== "limpar" && alvo === atual);
+      b.classList.toggle("ativo", b.dataset.preset !== "limpar" && alvo === atual && (b.dataset.preset !== "aberto" || $("oa").checked));
       b.setAttribute("aria-pressed", String(b.classList.contains("ativo")));
     });
     const n = $("ac-bases-n");
-    const q = marcadas().length;
-    if (n) n.textContent = `${q} marcada${q === 1 ? "" : "s"}`;
+    if (n) { n.textContent = resumoBases(); n.title = marcadas().map((f) => NOMES_FONTE[f]).join(", "); }
   }
   document.querySelectorAll("[data-preset]").forEach((b) => b.addEventListener("click", () => {
     const k = b.dataset.preset;
     aplicarFontes(k === "todas" ? todasFontes().map((i) => i.value) : PERFIS[k]);
+    if (k === "aberto") {
+      if (!$("oa").checked) { oaDoPerfil = true; marcarAcessoAberto(true); }
+    } else if (oaDoPerfil) {
+      oaDoPerfil = false; marcarAcessoAberto(false);
+    }
+    atualizarPerfis();
   }));
+  $("oa").addEventListener("change", (e) => { if (e.isTrusted) oaDoPerfil = false; atualizarPerfis(); });
 
   /* ---------- Compatibilidade dos filtros com as bases marcadas ---------- */
   // Em vez de repetir a lista de filtros de cada base, pergunta ao próprio buscador.js se a base ignoraria o filtro.
@@ -81,7 +109,7 @@ document.addEventListener("DOMContentLoaded", function () {
       return filtrosIgnorados({ ...comp, fonte }).length <= filtrosIgnorados({ ...base, fonte }).length;
     } catch (e) { return true; }
   }
-  const caixaDe = (el) => el.closest(".grade-filtros > div, label.marcador");
+  const caixaDe = (el) => el.closest(".grade-filtros > div, label.marcador, .escopo");
   const NOMES_CAMPO = { tit: "título", kw: "palavras-chave", aut: "autor", pub: "publicação", issn: "ISSN", isbn: "ISBN", orcid: "ORCID", inst: "instituição", fomento: "agência de fomento", mincit: "mínimo de citações", rev: "revisão por pares", tipo: "tipo" };
   function atualizarCompatibilidade() {
     const fs = marcadas();
@@ -106,6 +134,26 @@ document.addEventListener("DOMContentLoaded", function () {
   form.addEventListener("change", (e) => {
     if (e.target.closest("#fontes")) { atualizarPerfis(); atualizarCompatibilidade(); }
   });
+
+  /* ---------- Limpar filtros ---------- */
+  // Mantém o termo de busca, as bases marcadas e a chave de API.
+  function limparFiltros() {
+    for (const id of ["de", "ate", "tipo", "idioma", "area", "lic", "tit", "kw", "excluir", "aut", "orcid", "inst", "doi", "fomento", "mincit", "pub", "issn", "isbn"]) $(id).value = "";
+    for (const id of ["campo", "ord", "n"]) $(id).value = String(PADRAO[id]);
+    $("kwop").value = PADRAO.kwop;
+    for (const id of ["oa", "br", "rev", "retr"]) $(id).checked = $(id).defaultChecked;
+    oaDoPerfil = false;
+    // Os eventos fazem o buscador.js atualizar avisos, selos, validações e links para outras bases.
+    todasFontes()[0].dispatchEvent(new Event("change", { bubbles: true }));
+    form.dispatchEvent(new Event("input", { bubbles: true }));
+    atualizarPerfis();
+    $("limpar-aviso").textContent = "Filtros limpos. Clique em Buscar para atualizar os resultados.";
+  }
+  $("limpar-filtros").addEventListener("click", limparFiltros);
+  for (const tipo of ["input", "change"]) form.addEventListener(tipo, () => { atualizarContadores(); });
+  form.addEventListener("submit", () => { $("limpar-aviso").textContent = ""; });
+  // Voltar/avançar do navegador: o buscador.js preenche o formulário antes; aqui só atualizamos os resumos.
+  window.addEventListener("popstate", () => { atualizarPerfis(); atualizarCompatibilidade(); atualizarContadores(); });
 
   /* ---------- Tooltips (toque e teclado) ---------- */
   document.querySelectorAll(".ajuda").forEach((a) => {
@@ -167,5 +215,7 @@ document.addEventListener("DOMContentLoaded", function () {
   desenharHistorico();
   atualizarPerfis();
   atualizarCompatibilidade();
+  atualizarContadores();
   abrirAtivos();
+  $("ate").placeholder = String(new Date().getFullYear());
 });
