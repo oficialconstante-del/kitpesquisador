@@ -1576,3 +1576,9 @@ html.est-aberto { overflow: hidden; }
 .abas-busca[hidden], .titulo-filtros[hidden] { display: none; }
 .abas-busca button { margin-bottom: -2px; padding: var(--espaco-2) var(--espaco-3); border: 0; border-bottom: 3px solid transparent; background: none; font-family: var(--fonte-interface); font-weight: 700; color: inherit; cursor: pointer; }
 .abas-busca button[aria-pressed="true"] { border-bottom-color: var(--cor-primaria); color: var(--cor-primaria-escura); }
+
+/* Filtros básicos, visíveis na busca simples e na avançada */
+.filtros-basicos { align-items: start; margin-top: var(--espaco-3); }
+.basico-oa .marcador { min-height: 2.6rem; }
+@media (min-width: 40rem) { .basico-oa { padding-top: 1.5rem; } }
+.filtros-basicos .dica-fonte { display: block; font-family: var(--fonte-interface); }
