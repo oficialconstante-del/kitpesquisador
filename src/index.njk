@@ -13,9 +13,9 @@ scripts:
 
 <form id="busca" class="buscador cartao" role="search" autocomplete="off"
       data-openalex="{{ site.buscador.openalexBase }}" data-crossref="{{ site.buscador.crossrefBase }}" data-email="{{ site.email }}">
-  <div id="abas-busca" class="abas-busca" role="group" aria-label="Modo de busca" hidden>
-    <button type="button" id="aba-simples" aria-pressed="false">Busca simples</button>
-    <button type="button" id="aba-avancada" aria-pressed="true">Busca avançada</button>
+  <div id="abas-busca" class="abas-busca" role="group" aria-label="Modo de busca">
+    <button type="button" id="aba-simples" aria-pressed="true">Busca simples</button>
+    <button type="button" id="aba-avancada" aria-pressed="false" aria-controls="filtros">Busca avançada <span id="filtros-contagem" class="selo" hidden></span></button>
   </div>
   <label for="q" class="so-leitor-de-tela">Termos de busca</label>
   <div class="linha-busca">
@@ -43,11 +43,6 @@ scripts:
         </div>
       </section>
     </div>
-    <div class="topo-filtros">
-      <h2 class="titulo-filtros"><button type="button" id="mais-filtros" class="botao botao-secundario botao-pequeno" aria-expanded="false" aria-controls="filtros">Busca avançada <span id="filtros-contagem" class="selo" hidden></span></button></h2>
-      <span id="limpar-aviso" class="dica-fonte" role="status"></span>
-    </div>
-
   <div class="filtros" id="filtros" hidden>
     <fieldset class="secao-filtros" id="ac-termos">
       <legend><span class="secao-num" aria-hidden="true">1</span> O que buscar <span class="selo" id="ac-termos-n" hidden></span></legend>
@@ -123,6 +118,7 @@ scripts:
     <span id="recentes-chips" class="recentes-chips"></span>
     <button type="button" id="recentes-limpar" class="botao-link">Limpar histórico</button>
   </div>
+      <span id="limpar-aviso" class="dica-fonte" role="status"></span>
       <button type="button" id="limpar-filtros" class="botao botao-secundario botao-pequeno" title="Restaura todos os filtros. O termo de busca e as bases marcadas são mantidos.">Limpar filtros</button>
     </div>
   </div>
