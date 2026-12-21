@@ -23,17 +23,9 @@ scripts:
       <section class="acordeao">
         <h3><button type="button" class="acordeao-botao" id="ac-bases-b" aria-expanded="false" aria-controls="ac-bases">Bases de dados (13) <span class="selo" id="ac-bases-n"></span></button></h3>
         <div class="acordeao-painel" id="ac-bases" role="region" aria-labelledby="ac-bases-b" hidden>
-          <div class="presets" role="group" aria-label="Perfis de busca rápida">
-            <button type="button" class="botao botao-secundario botao-pequeno" data-preset="padrao">Padrão (OpenAlex + Crossref)</button>
-            <button type="button" class="botao botao-secundario botao-pequeno" data-preset="brasil">Pesquisa Brasil (BDTD + Oasisbr + OpenAlex)</button>
-            <button type="button" class="botao botao-secundario botao-pequeno" data-preset="saude">Ciências da Saúde (Europe PMC + OpenAlex)</button>
-            <button type="button" class="botao botao-secundario botao-pequeno" data-preset="livros">Livros e Fontes Primárias (Open Library + Internet Archive)</button>
-            <button type="button" class="botao botao-secundario botao-pequeno" data-preset="todas">Selecionar todas</button>
-            <button type="button" class="botao botao-secundario botao-pequeno" data-preset="limpar" title="Volta ao padrão: só OpenAlex e Crossref">Limpar</button>
-          </div>
           <fieldset class="fontes">
             <legend>Fontes dos resultados <span class="dica-fonte">(marque uma ou mais)</span></legend>
-            <div id="fontes" class="marcadores"></div>
+            <div id="fontes" class="grupos-fontes"></div>
           </fieldset>
           <p id="nota-fonte" class="aviso" hidden></p>
         </div>
@@ -281,7 +273,7 @@ scripts:
   </details>
   <details>
     <summary>Quantas bases o buscador consulta?</summary>
-    <p>Treze bases abertas: OpenAlex, Crossref, Semantic Scholar, BDTD, Oasisbr, DOAJ, HAL, OpenAIRE, Europe PMC, DataCite, Zenodo, Open Library e Internet Archive. Marque uma ou mais em "Bases de dados" ou use um dos atalhos que aparecem ali.</p>
+    <p>Treze bases abertas: OpenAlex, Crossref, Semantic Scholar, BDTD, Oasisbr, DOAJ, HAL, OpenAIRE, Europe PMC, DataCite, Zenodo, Open Library e Internet Archive. Marque uma ou mais em "Bases de dados", que as agrupa por tipo.</p>
   </details>
   <details>
     <summary>Meu termo de busca é enviado a alguém?</summary>
