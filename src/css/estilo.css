@@ -1577,20 +1577,25 @@ html.est-aberto { overflow: hidden; }
 .abas-busca button { margin-bottom: -2px; padding: var(--espaco-2) var(--espaco-3); border: 0; border-bottom: 3px solid transparent; background: none; font-family: var(--fonte-interface); font-weight: 700; color: inherit; cursor: pointer; }
 .abas-busca button[aria-pressed="true"] { border-bottom-color: var(--cor-primaria); color: var(--cor-primaria-escura); }
 
-/* Filtros básicos, visíveis na busca simples e na avançada */
-.filtros-basicos { align-items: start; margin-top: var(--espaco-3); }
-.basico-oa .marcador { min-height: 2.6rem; }
-@media (min-width: 40rem) { .basico-oa { padding-top: 1.5rem; } }
-.filtros-basicos .dica-fonte { display: block; font-family: var(--fonte-interface); }
-
 /* Busca avançada: alcance por campo, resumo, identificadores e operadores */
 .dica-fonte.alcance { display: block; font-family: var(--fonte-interface); }
 .dica-fonte.alcance:empty { display: none; }
-.operadores[hidden] { display: none; }
-.operadores-topo { margin-top: var(--espaco-2); }
 .nota-combinacao { margin: 0 0 var(--espaco-3); font-family: var(--fonte-interface); font-size: 0.875rem; }
 .identificadores { margin-top: var(--espaco-3); }
 .identificadores summary { cursor: pointer; margin-bottom: var(--espaco-2); font-family: var(--fonte-interface); font-weight: 600; }
 .resumo-consulta { margin: var(--espaco-3) 0 0; font-family: var(--fonte-interface); font-size: 0.9rem; overflow-wrap: anywhere; }
 .rodape-filtros .botao[type="submit"] { min-width: 8rem; }
 #dica-ord { display: block; font-family: var(--fonte-interface); }
+.rodape-filtros .buscas-recentes:not([hidden]) { flex: 1 0 100%; }
+@media (max-width: 30rem) { .rodape-filtros > .botao { width: 100%; margin-left: 0; } .rodape-filtros #limpar-filtros { margin-left: 0; } }
+
+/* Busca simples: três cartões iguais */
+.cartoes-basicos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--espaco-3); margin-top: var(--espaco-3); }
+.cartao-basico { display: flex; flex-direction: column; gap: var(--espaco-2); margin: 0; padding: var(--espaco-3); border: 1px solid var(--cor-primaria); border-top-width: 3px; border-radius: var(--raio-pequeno); font-family: var(--fonte-interface); }
+.cartao-basico-titulo { margin: 0; font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; }
+.botoes-operadores { display: grid; grid-template-columns: 1fr 1fr; gap: var(--espaco-2); }
+.cartao-basico .dica-fonte { display: block; font-family: var(--fonte-interface); }
+@media (max-width: 52rem) { .cartoes-basicos { grid-template-columns: 1fr; } }
+.cartao-basico.operadores { align-items: stretch; flex-wrap: nowrap; }
+.cartao-basico .grade-filtros { margin: 0; }
+.botoes-operadores .botao { padding-inline: 0.25rem; white-space: nowrap; }
