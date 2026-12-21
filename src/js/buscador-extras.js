@@ -78,7 +78,10 @@ document.addEventListener("DOMContentLoaded", function () {
     if (todas[0]) todas[0].dispatchEvent(new Event("change", { bubbles: true })); // o buscador.js atualiza avisos e filtros
     atualizarPerfis();
   }
+  const todasMarcadas = () => todasFontes().every((i) => i.checked);
+  $("marcar-todas").addEventListener("click", () => aplicarFontes(todasMarcadas() ? PADRAO.fontes : todasFontes().map((i) => i.value)));
   function atualizarPerfis() {
+    $("marcar-todas").textContent = todasMarcadas() ? "Voltar ao padrão" : "Marcar todos";
     const atual = marcadas().slice().sort().join();
     const todas = todasFontes().map((i) => i.value).sort().join();
     document.querySelectorAll("[data-preset]").forEach((b) => {
