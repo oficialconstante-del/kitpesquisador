@@ -734,7 +734,9 @@ function ajustarCaixaTitulo(t) {
   return t;
 }
 
-function referenciaAbnt(r) {
+const MESES_REF = ["jan.", "fev.", "mar.", "abr.", "maio", "jun.", "jul.", "ago.", "set.", "out.", "nov.", "dez."];
+
+function referenciaAbnt(r, hoje = new Date()) {
   const nomes = r.autores.map(formatarNomeAbnt);
   const titulo = ajustarCaixaTitulo(r.titulo.trim()).replace(/[.\s]+$/, "");
   let inicio;
@@ -746,15 +748,19 @@ function referenciaAbnt(r) {
     inicio = `${autoria.replace(/\.$/, "")}. ${titulo}.`;
   }
   const detalhes = [];
-  if (r.fonte) detalhes.push(r.fonte);
+  // As bases não informam o local: em livros entra [S. l.] e, sem editora, [s. n.] (NBR 6023).
+  const livro = r.tipo === "Livro";
+  if (livro) detalhes.push(`[S. l.]: ${r.fonte || "[s. n.]"}`);
+  else if (r.fonte) detalhes.push(r.fonte);
   if (r.tipo === "Artigo") {
     if (r.volume) detalhes.push(`v. ${r.volume}`);
     if (r.numero) detalhes.push(`n. ${r.numero}`);
     if (r.paginas) detalhes.push(`p. ${r.paginas}`);
   }
   if (r.ano) detalhes.push(String(r.ano));
+  else if (livro) detalhes.push("[s. d.]");
   const meio = detalhes.length ? ` ${detalhes.join(", ")}.` : "";
-  const fim = r.doi ? ` DOI: ${r.doi}.` : r.url ? ` Disponível em: ${r.url}.` : "";
+  const fim = r.doi ? ` DOI: ${r.doi}.` : r.url ? ` Disponível em: ${r.url}. Acesso em: ${hoje.getDate()} ${MESES_REF[hoje.getMonth()]} ${hoje.getFullYear()}.` : "";
   return `${inicio}${meio}${fim}`;
 }
 
@@ -1133,7 +1139,6 @@ if (typeof document !== "undefined") {
     const nota = $("nota-fonte");
     const outras = $("outras-bases");
     const chaveInput = $("chave");
-    const painelFiltros = $("filtros");
     const seloFiltros = $("filtros-contagem");
     const blocoOutras = $("bloco-outras");
     const lote = $("lote");
@@ -1269,7 +1274,7 @@ if (typeof document !== "undefined") {
     campos.doi.addEventListener("change", () => { const d = extrairDoi(campos.doi.value); if (d) campos.doi.value = d; });
 
     function atualizarSeloFiltros() {
-      const n = contarFiltros(lerFormulario());
+      const n = contarFiltros({ ...lerFormulario(), fontes: PADRAO.fontes }); // as bases têm resumo próprio
       seloFiltros.hidden = !n;
       seloFiltros.textContent = n === 1 ? "1 ativo" : `${n} ativos`;
     }
@@ -1464,9 +1469,8 @@ if (typeof document !== "undefined") {
     // Cartão de métricas de uma obra só, ao lado do resultado (mesmas definições do quadro geral, aplicadas a 1 obra).
     function cartaoMetricasObra(r) {
       const m = calcularMetricas([r], new Date().getFullYear(), r.fontes && r.fontes.length ? r.fontes : fontesAtuais);
-      const aside = el("aside", "resultado-metricas");
-      aside.setAttribute("aria-label", "Métricas desta obra");
-      aside.appendChild(el("h4", "", "Métricas da obra"));
+      const aside = el("details", "resultado-metricas");
+      aside.appendChild(el("summary", "", "Ver métricas"));
       const dl = el("dl");
       const linhas = [
         ["Citações", m.semDado ? "—" : nf.format(m.citacoes)],
@@ -1474,7 +1478,7 @@ if (typeof document !== "undefined") {
         ["Citações por autor", m.semDado ? "—" : nfM.format(m.citPorAutor)],
         ["Autores", nf.format(r.autores.length)],
         ["Ano", m.anoMin ? String(m.anoMin) : "—"],
-        ["Idade (anos)", m.anosCitacao ? nf.format(m.anosCitacao) : "—"],
+        ["Anos desde a publicação (inclusive)", m.anosCitacao ? nf.format(m.anosCitacao) : "—"],
       ];
       if (r.hAutor != null) linhas.push(["Índice h do 1º autor", nf.format(r.hAutor)]);
       if (r.gAutor != null) linhas.push(["Índice g do 1º autor", nf.format(r.gAutor)]);
@@ -1555,32 +1559,39 @@ if (typeof document !== "undefined") {
         verAbnt.setAttribute("aria-expanded", String(abrir));
         verAbnt.textContent = abrir ? "Ocultar referência ABNT" : "Exibir referência ABNT";
       });
-      acoes.appendChild(verAbnt);
       const acoesRef = el("div", "acoes");
       acoesRef.appendChild(botaoCopiar("Copiar referência (ABNT, rascunho)", () => referenciaAbnt(r)));
       if (r.doi) acoesRef.appendChild(botaoCopiar("Copiar DOI", () => r.doi));
       acoesRef.appendChild(botaoLista(r));
       painelRef.append(blocoAbnt, acoesRef);
-      acoes.appendChild(botaoPdf(r));
-      acoes.appendChild(botaoVer(r));
-      acoes.appendChild(botaoStudio(r));
+      // À vista ficam só o PDF e a referência; o restante vai para "Mais opções".
+      acoes.append(botaoPdf(r), verAbnt);
+      const extras = el("div", "acoes");
+      extras.append(botaoVer(r), botaoStudio(r));
       const idMapa = r.doi || (String(r.id || "").match(/openalex\.org\/(W\d+)/) || [])[1];
       if (idMapa) {
         const m = el("a", "botao botao-secundario botao-pequeno", "Mapa de referências");
         m.href = "/mapa-de-referencias/?obra=" + encodeURIComponent(idMapa);
         m.title = "Ver o que esta obra citou e quem a citou, num mapa interativo";
-        acoes.appendChild(m);
+        extras.appendChild(m);
       }
       // Página da obra em cada base onde ela apareceu (o link do título já leva ao artigo).
       for (const l of r.links || (r.urlS2 ? [{ fonte: "semantic", url: r.urlS2 }] : [])) {
         const a = el("a", "botao botao-secundario botao-pequeno", `Ver no ${NOMES_FONTE[l.fonte]}`);
         a.href = l.url; a.target = "_blank"; a.rel = "noopener noreferrer";
-        acoes.appendChild(a);
+        extras.appendChild(a);
       }
       corpo.appendChild(acoes);
       corpo.appendChild(painelRef);
+      const recolhidos = el("div", "recolhidos");
+      if (idMapa || r.pdf || (r.links || []).length || r.urlS2) {
+        const mais = el("details", "mais-opcoes");
+        mais.append(el("summary", "", "Mais opções"), extras);
+        recolhidos.appendChild(mais);
+      }
+      recolhidos.appendChild(cartaoMetricasObra(r));
+      corpo.appendChild(recolhidos);
       li.appendChild(corpo);
-      li.appendChild(cartaoMetricasObra(r));
       return li;
     }
 
@@ -1597,6 +1608,14 @@ if (typeof document !== "undefined") {
     const chipsOrdem = Array.from($("criterios").parentNode.querySelectorAll("[data-ordem]"));
     const NOMES_ORDEM = Object.fromEntries(chipsOrdem.map((c) => [c.dataset.ordem, c.textContent.trim()]));
     const resumoOrdem = $("ordem-resumo");
+    const menuOrdem = $("ordem-menu");
+    preencher(menuOrdem, chipsOrdem.map((c) => ({ valor: c.dataset.ordem, rotulo: c.dataset.ordem === "relevancia" ? "Relevância (ordem das bases)" : NOMES_ORDEM[c.dataset.ordem] })).concat({ valor: "combinada", rotulo: "Critérios combinados" }));
+    const opcaoCombinada = menuOrdem.querySelector('option[value="combinada"]');
+    opcaoCombinada.hidden = opcaoCombinada.disabled = true;
+    menuOrdem.addEventListener("change", () => {
+      ordemSel = menuOrdem.value === "relevancia" ? [] : [menuOrdem.value];
+      reordenar();
+    });
     let ordemSel = [];
     const criterios = () => (ordemSel.length ? ordemSel : ["relevancia"]);
     const precisaAutores = () => ordemSel.some((k) => k === "haut" || k === "gaut");
@@ -1608,6 +1627,8 @@ if (typeof document !== "undefined") {
         c.querySelector(".chip-num")?.remove();
         if (i >= 0) { const n = document.createElement("span"); n.className = "chip-num"; n.setAttribute("aria-label", `prioridade ${i + 1}`); n.textContent = String(i + 1); c.prepend(n); }
       });
+      opcaoCombinada.hidden = opcaoCombinada.disabled = ordemSel.length < 2;
+      menuOrdem.value = ordemSel.length > 1 ? "combinada" : ordemSel[0] || "relevancia";
       resumoOrdem.textContent = ordemSel.length ? `Ordem aplicada: ${ordemSel.map((k) => NOMES_ORDEM[k]).join(" → ")}. Os empates restantes seguem a relevância.` : "";
     }
     $("criterios").parentNode.addEventListener("click", (ev) => {
@@ -1863,11 +1884,39 @@ if (typeof document !== "undefined") {
       progTimer = setTimeout(() => { barraProg.hidden = true; }, 700);
     }
 
-    function mostrarMensagem(texto, tipo) {
+    function mostrarMensagem(texto, tipo, observacoes) {
       if (!/^Buscando/.test(texto || "")) progFim();
       status.className = "mensagem" + (tipo ? " " + tipo : "");
       status.textContent = texto;
       status.hidden = !texto;
+      if (observacoes) {
+        const d = el("details", "observacoes");
+        d.append(el("summary", "", "Ver observações"), el("p", "", observacoes));
+        status.appendChild(d);
+      }
+    }
+
+    // Com poucos resultados, oferece maneiras de ampliar a busca.
+    function sugerirAmpliacao(p, quantos) {
+      if (p.doi || quantos >= 20) return;
+      const atalhos = [];
+      const refazer = () => form.requestSubmit();
+      if (p.campo === "ta" && p.fontes.includes("openalex")) atalhos.push(["Buscar no texto completo", () => { campos.campo.value = "tudo"; refazer(); }]);
+      if (!p.fontes.includes("bdtd") || !p.fontes.includes("oasisbr")) atalhos.push(["Incluir bases brasileiras", () => {
+        marcarFontes([...p.fontes, "bdtd", "oasisbr"]);
+        caixaFontes.querySelector("input:checked").dispatchEvent(new Event("change", { bubbles: true }));
+        refazer();
+      }]);
+      if (p.idioma) atalhos.push(["Buscar em qualquer idioma", () => { campos.idioma.value = ""; refazer(); }]);
+      const caixa = el("div", "ampliar");
+      caixa.appendChild(el("span", "", "Poucos resultados? Tente também o termo em inglês."));
+      for (const [rotulo, acao] of atalhos) {
+        const b = el("button", "botao botao-secundario botao-pequeno", rotulo);
+        b.type = "button";
+        b.addEventListener("click", acao);
+        caixa.appendChild(b);
+      }
+      status.appendChild(caixa);
     }
 
     function desenharPaginacao(p, total) {
@@ -1945,18 +1994,23 @@ if (typeof document !== "undefined") {
         const { total, totalReal, resultados, removidos } = await consultar(f1, p, meu, hoje, chave, false);
         const nota = descreverPlano(p, plano, removidos);
         if (!resultados.length) {
-          mostrarMensagem(`${p.doi ? "DOI não encontrado nas bases consultadas." : "Nenhum resultado. Tente menos filtros, outros termos ou outra fonte."} ${nota}`.trim(), "alerta");
+          mostrarMensagem(p.doi ? "DOI não encontrado nas bases consultadas." : "Nenhum resultado. Tente menos filtros, outros termos ou outra fonte.", "alerta", nota);
+          sugerirAmpliacao(p, 0);
           return;
         }
         const ini = (p.pag - 1) * POR_PAGINA + 1;
         const ignorados = p.doi ? [] : filtrosIgnorados({ ...p, fonte: f1 });
         let msg = p.doi
           ? `Obra localizada pelo DOI no ${NOMES_FONTE[f1]}.`
-          : `${nf.format(totalReal)} resultados no ${NOMES_FONTE[f1]}. Carregados ${nf.format(ini)}–${nf.format(ini + resultados.length + ((removidos && Object.values(removidos).reduce((a, b) => a + b, 0)) || 0) - 1)}.`;
-        if (totalReal > total) msg += ` O ${NOMES_FONTE[f1]} só permite navegar pelos ${nf.format(maxRegistros(f1))} primeiros; refine a busca para ver outros.`;
+          : `${nf.format(totalReal)} ${totalReal === 1 ? "resultado" : "resultados"} no ${NOMES_FONTE[f1]}.`;
+        // O que muda o sentido do resultado fica à vista; o resto vai para "Ver observações".
         if (ignorados.length) msg += ` Filtros ignorados nesta fonte: ${ignorados.join(", ")}.`;
-        if (nota) msg += " " + nota;
-        mostrarMensagem(msg, "");
+        const obs = [];
+        if (!p.doi) obs.push(`Carregados ${nf.format(ini)}–${nf.format(ini + resultados.length + ((removidos && Object.values(removidos).reduce((a, b) => a + b, 0)) || 0) - 1)}.`);
+        if (totalReal > total) obs.push(`O ${NOMES_FONTE[f1]} só permite navegar pelos ${nf.format(maxRegistros(f1))} primeiros; refine a busca para ver outros.`);
+        if (nota) { if (p.doi) msg += " " + nota; else obs.push(nota); }
+        mostrarMensagem(msg, "", obs.join(" "));
+        sugerirAmpliacao(p, totalReal);
         desenharResultados(resultados, total);
         desenharPaginacao(p, total);
       } catch (e) {
@@ -2139,21 +2193,33 @@ if (typeof document !== "undefined") {
         `O ${NOMES_FONTE[f.fonte]} não respondeu${f.fonte === "semantic" ? " (limite compartilhado; tente de novo em alguns segundos)" : ""}.`
       ).join(" ");
       const notaPlano = descreverPlano(p, plano, somarRemovidos(ok.map((o) => o.removidos)));
+      const puladas = plano.modoDoi || plano.puladas.length ? notaPlano : ""; // bases puladas ficam à vista
+      const resto = puladas ? "" : notaPlano;
       if (!mescla.length) {
-        mostrarMensagem(`${p.doi ? "DOI não encontrado nas bases consultadas." : "Nenhum resultado. Tente menos filtros ou outros termos."} ${notaPlano} ${avisoFalhas}`.replace(/\s+/g, " ").trim(), "alerta");
+        mostrarMensagem(`${p.doi ? "DOI não encontrado nas bases consultadas." : "Nenhum resultado. Tente menos filtros ou outros termos."} ${puladas} ${avisoFalhas}`.replace(/\s+/g, " ").trim(), "alerta", resto);
+        sugerirAmpliacao(p, 0);
         return;
       }
       const contagens = ok.map((o) => `${NOMES_FONTE[o.fonte]} (${nf.format(o.totalReal)})`);
-      let msg = `Busca combinada em ${juntarNomes(contagens)}. ${p.n > POR_PAGINA ? "Carregadas" : `Bloco ${nf.format(p.pag)}:`} ${nf.format(mescla.length)} ${mescla.length === 1 ? "obra" : "obras"}, sem repetições.`;
+      let msg = `${nf.format(mescla.length)} ${mescla.length === 1 ? "obra" : "obras"}, sem repetições, de ${juntarNomes(contagens)}.`;
       const ign = (p.doi ? [] : ok.map((o) => o.fonte))
         .map((f) => { const x = filtrosIgnorados({ ...p, fonte: f }); return x.length ? `no ${NOMES_FONTE[f]}, ${x.join(", ")}` : ""; })
         .filter(Boolean);
       if (ign.length) msg += ` Filtros ignorados: ${ign.join("; ")}.`;
-      if (notaPlano) msg += " " + notaPlano;
+      if (puladas) msg += " " + puladas;
       if (avisoFalhas) msg += " " + avisoFalhas;
-      mostrarMensagem(msg, falhas.length ? "alerta" : "");
+      const obs = [p.n > POR_PAGINA || p.doi ? "" : `Bloco ${nf.format(p.pag)} das bases.`, resto].filter(Boolean).join(" ");
+      mostrarMensagem(msg, falhas.length ? "alerta" : "", obs);
+      sugerirAmpliacao(p, mescla.length);
       desenharResultados(mescla, somar(ok.map((o) => o.total)));
       desenharPaginacao(p, Math.max(...ok.map((o) => o.total)));
+    }
+
+    // Leva a tela até o carregamento e os resultados (espera um quadro para o formulário terminar de se ajustar).
+    function rolarAosResultados() {
+      campos.q.blur();
+      const suave = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      requestAnimationFrame(() => $("ancora-resultados").scrollIntoView({ behavior: suave ? "smooth" : "auto", block: "start" }));
     }
 
     form.addEventListener("submit", (ev) => {
@@ -2162,6 +2228,7 @@ if (typeof document !== "undefined") {
       history.pushState(null, "", paraUrl(p) || location.pathname);
       executar(p);
       atualizarOutrasBases();
+      if (temBusca(p)) rolarAosResultados();
     });
     caixaFontes.addEventListener("change", (ev) => {
       if (!fontesMarcadas().length) ev.target.checked = true; // pelo menos uma fonte
@@ -2172,7 +2239,6 @@ if (typeof document !== "undefined") {
     window.addEventListener("popstate", () => {
       const p = lerDaUrl(location.search);
       escreverFormulario(p);
-      if (contarFiltros(p) > 0) painelFiltros.open = true;
       atualizarSeloFiltros();
       executar(p);
       atualizarOutrasBases();
@@ -2181,9 +2247,9 @@ if (typeof document !== "undefined") {
     const inicial = lerDaUrl(location.search);
     escreverFormulario(inicial);
     atualizarCamposDependentes();
-    painelFiltros.open = contarFiltros(inicial) > 0; // abre sozinho se a URL já traz filtros
     atualizarSeloFiltros();
     atualizarOutrasBases();
     executar(inicial);
+    if (temBusca(inicial)) rolarAosResultados();
   });
 }
