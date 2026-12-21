@@ -1569,3 +1569,4 @@ html.est-aberto { overflow: hidden; }
 .rodape-filtros { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--espaco-3); margin-top: var(--espaco-3); }
 .rodape-filtros .buscas-recentes { margin: 0; }
 .rodape-filtros #limpar-filtros { margin-left: auto; }
+.marcar-todas { margin-top: var(--espaco-3); }
