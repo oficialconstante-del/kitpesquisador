@@ -1582,3 +1582,15 @@ html.est-aberto { overflow: hidden; }
 .basico-oa .marcador { min-height: 2.6rem; }
 @media (min-width: 40rem) { .basico-oa { padding-top: 1.5rem; } }
 .filtros-basicos .dica-fonte { display: block; font-family: var(--fonte-interface); }
+
+/* Busca avançada: alcance por campo, resumo, identificadores e operadores */
+.dica-fonte.alcance { display: block; font-family: var(--fonte-interface); }
+.dica-fonte.alcance:empty { display: none; }
+.operadores[hidden] { display: none; }
+.operadores-topo { margin-top: var(--espaco-2); }
+.nota-combinacao { margin: 0 0 var(--espaco-3); font-family: var(--fonte-interface); font-size: 0.875rem; }
+.identificadores { margin-top: var(--espaco-3); }
+.identificadores summary { cursor: pointer; margin-bottom: var(--espaco-2); font-family: var(--fonte-interface); font-weight: 600; }
+.resumo-consulta { margin: var(--espaco-3) 0 0; font-family: var(--fonte-interface); font-size: 0.9rem; overflow-wrap: anywhere; }
+.rodape-filtros .botao[type="submit"] { min-width: 8rem; }
+#dica-ord { display: block; font-family: var(--fonte-interface); }
