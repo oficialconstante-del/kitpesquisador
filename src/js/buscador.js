@@ -1257,12 +1257,6 @@ if (typeof document !== "undefined") {
         // Na busca combinada a ordenação é aplicada ao conjunto, então vale sempre.
         campos[k].disabled = !(fs.some((f) => SUPORTE[f].includes(k)) || (k === "ord" && fs.length > 1));
       }
-      // Nos filtros da busca simples, diz quais bases marcadas os ignoram.
-      for (const k of ["idioma", "oa"]) {
-        const sem = fs.filter((f) => !SUPORTE[f].includes(k));
-        const quais = sem.length > 2 ? `${sem.length} das bases marcadas` : juntarNomes(sem.map((f) => NOMES_FONTE[f]));
-        $(`dica-${k}`).textContent = sem.length && !campos[k].disabled ? `Sem efeito em: ${quais}.` : "";
-      }
       const textos = {
         crossref: "No Crossref não há filtro de idioma, área, acesso aberto nem instituição, e a busca é feita em todos os campos do registro. Use o OpenAlex para esses filtros.",
         bdtd: "BDTD: só teses e dissertações brasileiras; sem filtro de área nem ordenação por citações.",
