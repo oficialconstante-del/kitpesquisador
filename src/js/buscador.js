@@ -111,7 +111,7 @@ const ROTULOS_TIPO = {
 };
 
 const PADRAO = {
-  q: "", fonte: "openalex", fontes: ["openalex"], de: "", ate: "", tipo: "", idioma: "", area: "",
+  q: "", fonte: "openalex", fontes: ["openalex", "crossref"], de: "", ate: "", tipo: "", idioma: "", area: "",
   oa: false, br: false, campo: "ta", ord: "relevancia", pag: 1,
   aut: "", tit: "", pub: "", issn: "", kw: "", n: 25,
   orcid: "", doi: "", inst: "", excluir: "", kwop: "AND", mincit: "", fomento: "", isbn: "",
@@ -247,7 +247,7 @@ function normalizarParametros(entrada) {
   // Várias fontes: array em e.fontes ou texto "openalex,crossref" em e.fonte. p.fonte = a primeira.
   const pedidas = Array.isArray(e.fontes) ? e.fontes : String(e.fonte || "").split(",");
   p.fontes = FONTES.map((f) => f.valor).filter((v) => pedidas.map((x) => String(x).trim()).includes(v));
-  if (!p.fontes.length) p.fontes = [PADRAO.fonte];
+  if (!p.fontes.length) p.fontes = [...PADRAO.fontes];
   p.fonte = p.fontes[0];
   p.de = anoValido(e.de);
   p.ate = anoValido(e.ate);
@@ -298,7 +298,7 @@ function paraUrl(p) {
   const u = new URLSearchParams();
   if (p.q) u.set("q", p.q);
   const fontes = (p.fontes || [p.fonte]).join(",");
-  if (fontes !== PADRAO.fonte) u.set("fonte", fontes);
+  if (fontes !== PADRAO.fontes.join(",")) u.set("fonte", fontes);
   if (p.de) u.set("de", p.de);
   if (p.ate) u.set("ate", p.ate);
   if (p.tipo) u.set("tipo", p.tipo);
