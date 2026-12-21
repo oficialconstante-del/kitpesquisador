@@ -28,7 +28,7 @@ document.addEventListener("DOMContentLoaded", function () {
     if (c.id === "campo" || c.id === "n" || c.id === "ord") return c.value !== String(PADRAO[c.id]);
     return c.value.trim() !== "";
   }
-  const GRUPOS = ["ac-termos", "ac-autoria", "ac-metricas"];
+  const GRUPOS = ["ac-termos", "ac-recorte", "ac-autoria", "ac-metricas"];
   const ativosDe = (grupo) => Array.from($(grupo).querySelectorAll("input, select")).filter(preenchido).length;
   function atualizarContadores() {
     for (const g of GRUPOS) {
@@ -38,7 +38,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }
   }
 
-  /* ---------- "Mais filtros" ---------- */
+  /* ---------- "Filtros avançados" ---------- */
   const botaoFiltros = $("mais-filtros"), painelFiltros = $("filtros");
   function mostrarFiltros(abrir) {
     botaoFiltros.setAttribute("aria-expanded", String(abrir));
@@ -46,9 +46,8 @@ document.addEventListener("DOMContentLoaded", function () {
   }
   botaoFiltros.addEventListener("click", () => mostrarFiltros(painelFiltros.hidden));
 
-  // Abre sozinhos o painel e os grupos que já têm algum filtro ativo (por exemplo, vindo da URL).
+  // Abre sozinho o painel quando há algum filtro ativo (por exemplo, vindo da URL).
   function abrirAtivos() {
-    for (const g of GRUPOS) if (ativosDe(g)) alternar($(g + "-b"), true);
     if (Array.from(painelFiltros.querySelectorAll("input, select")).some((c) => c.id !== "chave" && preenchido(c))) mostrarFiltros(true);
   }
 
@@ -117,7 +116,7 @@ document.addEventListener("DOMContentLoaded", function () {
       return filtrosIgnorados({ ...comp, fonte }).length <= filtrosIgnorados({ ...base, fonte }).length;
     } catch (e) { return true; }
   }
-  const caixaDe = (el) => el.closest(".grade-filtros > div, label.marcador, .escopo");
+  const caixaDe = (el) => el.closest(".grade-filtros > div, label.marcador");
   const NOMES_CAMPO = { tit: "título", kw: "palavras-chave", aut: "autor", pub: "publicação", issn: "ISSN", isbn: "ISBN", orcid: "ORCID", inst: "instituição", fomento: "agência de fomento", mincit: "mínimo de citações", rev: "revisão por pares", tipo: "tipo" };
   function atualizarCompatibilidade() {
     const fs = marcadas();
