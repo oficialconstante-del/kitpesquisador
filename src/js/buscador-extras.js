@@ -30,7 +30,57 @@ document.addEventListener("DOMContentLoaded", function () {
   }
   const GRUPOS = ["ac-termos", "ac-recorte", "ac-autoria", "ac-metricas"];
   const ativosDe = (grupo) => Array.from($(grupo).querySelectorAll("input, select")).filter(preenchido).length;
+  // Em cada filtro preenchido, diz quais bases marcadas não o aplicam.
+  const COM_ALCANCE = ["de", "ate", "idioma", "oa", "tipo", "area", "lic", "tit", "kw", "aut", "inst", "pub", "doi", "br", "orcid", "issn", "isbn", "fomento", "mincit", "rev"];
+  function atualizarAlcance() {
+    const fs = marcadas();
+    for (const id of COM_ALCANCE) {
+      const campo = $(id), caixa = campo && campo.closest(".grade-filtros > div, label.marcador");
+      if (!caixa) continue;
+      const alvo = caixa.matches("label") ? caixa.parentElement.classList.contains("marcadores") ? caixa : caixa.parentElement : caixa;
+      let aviso = $("alcance-" + id);
+      if (!aviso) {
+        aviso = document.createElement("span");
+        aviso.id = "alcance-" + id; aviso.className = "dica-fonte alcance";
+        alvo.appendChild(aviso);
+      }
+      let sem = [], fora = id === "mincit" || id === "rev";
+      if (preenchido(campo)) {
+        const valor = campo.type === "checkbox" ? campo.checked : campo.value;
+        sem = fs.filter((fonte) => {
+          const base = normalizarParametros({ q: "teste", fontes: [fonte] });
+          const comp = normalizarParametros({ q: "teste", fontes: [fonte], [id]: valor, ...(id === "kw" ? { kwop: $("kwop").value } : {}), ...(id === "lic" ? { oa: true } : {}) });
+          if (fora) return !planejarFontes(comp).fontes.length;
+          const ignorados = (p) => filtrosIgnorados({ ...p, fonte }).length;
+          return ignorados(comp) > ignorados(id === "lic" ? { ...base, oa: true } : base);
+        });
+      }
+      const nomes = sem.map((f) => NOMES_FONTE[f]);
+      const quais = sem.length > 2 ? `${sem.length} das bases marcadas` : nomes.join(" e ");
+      aviso.textContent = !sem.length ? "" : fora ? `Deixa de fora: ${quais}.` : `Sem efeito em: ${quais}.`;
+      aviso.title = nomes.join(", ");
+    }
+  }
+  const NO_RESUMO = [["q", "termo"], ["tit", "título contém"], ["kw", "palavras-chave"], ["excluir", "excluindo"], ["de", "a partir de"], ["ate", "até"], ["idioma", "idioma"], ["tipo", "tipo"], ["area", "área"], ["oa", "somente acesso aberto"], ["lic", "licença"], ["aut", "autor"], ["orcid", "ORCID"], ["inst", "instituição"], ["br", "com autor em instituição brasileira"], ["pub", "publicação"], ["issn", "ISSN"], ["isbn", "ISBN"], ["doi", "DOI"], ["fomento", "fomento"], ["mincit", "mínimo de citações"], ["rev", "somente revisadas por pares"], ["campo", "buscar em"], ["ord", "prioridade"], ["n", "máximo"]];
+  function atualizarResumo() {
+    const partes = [];
+    for (const [id, rotulo] of NO_RESUMO) {
+      const c = $(id);
+      if (!c || (id === "q" ? !c.value.trim() : !preenchido(c))) continue;
+      if (c.type === "checkbox") partes.push(rotulo);
+      else {
+        const v = c.tagName === "SELECT" ? c.options[c.selectedIndex].text : c.value.trim();
+        partes.push(`${rotulo}: ${v}${id === "kw" && v.includes(",") ? ($("kwop").value === "OR" ? " (qualquer uma)" : " (todas)") : ""}`);
+      }
+    }
+    if (!$("retr").checked) partes.push("incluindo obras retratadas");
+    const bases = marcadas().map((f) => NOMES_FONTE[f]).join(", ");
+    $("resumo-consulta").textContent = `Sua busca: ${partes.length ? partes.join("; ") : "sem termo nem filtros"}. Bases: ${bases}.`;
+  }
   function atualizarContadores() {
+    atualizarAlcance();
+    atualizarResumo();
+    if (ativosDe("identificadores")) $("identificadores").open = true;
     for (const g of GRUPOS) {
       const n = ativosDe(g), selo = $(g + "-n");
       selo.hidden = !n;
@@ -42,6 +92,7 @@ document.addEventListener("DOMContentLoaded", function () {
   const painelFiltros = $("filtros");
   function mostrarFiltros(avancada) {
     painelFiltros.hidden = !avancada;
+    $("operadores").hidden = !avancada;
     $("aba-simples").setAttribute("aria-pressed", String(!avancada));
     $("aba-avancada").setAttribute("aria-pressed", String(avancada));
   }
