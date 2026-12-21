@@ -1544,8 +1544,12 @@ html.est-aberto { overflow: hidden; }
 .topo-filtros .titulo-filtros { display: flex; }
 
 /* Bases de dados agrupadas em cartões pequenos */
-.grupos-fontes { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: var(--espaco-3); align-items: start; margin-top: var(--espaco-2); }
-.grupo-fonte { padding: var(--espaco-2) var(--espaco-3) var(--espaco-3); border: 1px solid var(--cor-borda); border-top: 3px solid var(--cor-primaria); border-radius: var(--raio-pequeno); background: var(--cor-fundo-suave); }
+.buscador fieldset.fontes { border: 1px solid var(--cor-primaria); border-radius: var(--raio-pequeno); padding: var(--espaco-2) var(--espaco-3) var(--espaco-3); }
+.buscador fieldset.fontes legend { padding: 0 var(--espaco-2); }
+.grupos-fontes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: var(--espaco-3); margin-top: var(--espaco-2); }
+@media (max-width: 52rem) { .grupos-fontes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 34rem) { .grupos-fontes { grid-template-columns: 1fr; grid-auto-rows: auto; } }
+.grupo-fonte { padding: var(--espaco-2) var(--espaco-3) var(--espaco-3); border: 1px solid var(--cor-primaria); border-top: 3px solid var(--cor-primaria); border-radius: var(--raio-pequeno); background: var(--cor-fundo-suave); }
 .grupo-fonte-titulo { margin: 0 0 var(--espaco-2); font-family: var(--fonte-interface); font-size: 0.74rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--cor-texto-suave); }
 .buscador .grupo-fonte label.marcador { align-items: flex-start; margin: 0; padding: 0.3rem 0; cursor: pointer; }
 .buscador .grupo-fonte label.marcador input { flex: none; margin: 0.2rem 0 0; }
