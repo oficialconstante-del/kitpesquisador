@@ -1122,17 +1122,17 @@ html.est-aberto { overflow: hidden; }
 
 .ref-abnt { margin: var(--espaco-2) 0 0; padding: var(--espaco-2) var(--espaco-3); border-left: 3px solid var(--cor-primaria); background: var(--cor-fundo-suave); border-radius: var(--raio-pequeno); font-size: 0.92rem; line-height: 1.5; user-select: all; overflow-wrap: anywhere; }
 
-/* ---- Resultado com cartão de métricas da obra à direita ---- */
-.resultado { display: grid; grid-template-columns: minmax(0, 1fr) 13.5rem; gap: var(--espaco-3) var(--espaco-4); align-items: start; }
+/* ---- Resultado: métricas e opções extras recolhidas ---- */
 .resultado-corpo { min-width: 0; }
-.resultado-metricas { padding: var(--espaco-2) var(--espaco-3); border: 1px solid var(--cor-borda); border-radius: var(--raio-pequeno); background: var(--cor-fundo-suave); font-family: var(--fonte-interface); }
-.resultado-metricas h4 { margin: 0 0 var(--espaco-2); font-size: 0.8rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--cor-texto-suave); }
-.resultado-metricas dl { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: var(--espaco-2); }
+.recolhidos { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--espaco-2) var(--espaco-4); margin-top: var(--espaco-2); font-family: var(--fonte-interface); }
+.resultado .recolhidos details { border: 0; padding: 0; margin: 0; }
+.recolhidos details[open] { flex-basis: 100%; }
+.recolhidos summary { cursor: pointer; font-size: 0.88rem; font-weight: 600; color: var(--cor-primaria); }
+.resultado-metricas dl { margin: var(--espaco-2) 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: var(--espaco-2); }
 .resultado-metricas dl > div { min-width: 0; }
 .resultado-metricas dt { font-size: 0.74rem; color: var(--cor-texto-suave); line-height: 1.25; }
-.resultado-metricas dd { margin: 0; font-size: 1.15rem; font-weight: 700; color: var(--cor-primaria-escura); font-variant-numeric: tabular-nums; }
+.resultado-metricas dd { margin: 0; font-size: 1.05rem; font-weight: 700; color: var(--cor-primaria-escura); font-variant-numeric: tabular-nums; }
 .resultado-metricas-nota { margin: var(--espaco-2) 0 0; font-size: 0.76rem; color: var(--cor-texto-suave); }
-@media (max-width: 52rem) { .resultado { grid-template-columns: 1fr; } .resultado-metricas dl { grid-template-columns: repeat(3, 1fr); } }
 
 /* ---- Barra de classificação e quantidade por página ---- */
 .barra-resultados { margin: var(--espaco-3) 0 0; padding: var(--espaco-2) var(--espaco-3); border: 1px solid var(--cor-borda); border-radius: var(--raio-pequeno); background: var(--cor-argila); border-color: var(--cor-argila-borda); font-family: var(--fonte-interface); }
@@ -1518,3 +1518,23 @@ html.est-aberto { overflow: hidden; }
   .grade-termos > .c6 { grid-column: span 3; }
 }
 .escopo .dica-fonte, .operadores .dica-fonte, .grade-termos .dica-fonte, .topo-filtros .dica-fonte { font-family: var(--fonte-interface); }
+
+/* Formulário compacto, ordenação, observações e atalhos */
+.filtros[hidden] { display: none; }
+.acordeao-bases { margin-top: var(--espaco-3); }
+.topo-filtros { margin-top: var(--espaco-3); }
+#ancora-resultados { scroll-margin-top: var(--espaco-3); }
+.barra-resultados .campo-inline { display: flex; flex-wrap: wrap; align-items: center; gap: var(--espaco-2); }
+.barra-resultados .ordem-bloco { flex: 1 1 18rem; }
+.barra-resultados .ordem-avancada { border: 0; padding: 0; margin: var(--espaco-1) 0 0; }
+.ordem-avancada summary { cursor: pointer; font-size: 0.85rem; color: var(--cor-primaria-escura); }
+.ordem-avancada[open] > div { margin-top: var(--espaco-2); }
+#status .observacoes { border: 0; padding: 0; margin: var(--espaco-1) 0 0; font-size: 0.85rem; }
+#status .observacoes summary { cursor: pointer; }
+#status .observacoes p { margin: var(--espaco-1) 0 0; }
+#status .ampliar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--espaco-2); margin-top: var(--espaco-2); font-size: 0.9rem; }
+.topo-filtros { align-items: center; }
+.topo-filtros .titulo-filtros { margin: 0; }
+.topo-filtros button { margin: 0; }
+.barra-resultados .campo-inline { flex-direction: column; align-items: flex-start; gap: var(--espaco-1); }
+.topo-filtros .titulo-filtros { display: flex; }
