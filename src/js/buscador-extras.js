@@ -25,7 +25,7 @@ document.addEventListener("DOMContentLoaded", function () {
   function preenchido(c) {
     if (c.type === "checkbox") return c.checked !== c.defaultChecked; // "Excluir retratadas" vem marcado
     if (c.id === "kwop") return false; // só muda a combinação das palavras-chave
-    if (c.id === "n" || c.id === "ord") return c.value !== String(PADRAO[c.id]);
+    if (c.id === "campo" || c.id === "n" || c.id === "ord") return c.value !== String(PADRAO[c.id]);
     return c.value.trim() !== "";
   }
   const GRUPOS = ["ac-termos", "ac-autoria", "ac-metricas"];
@@ -38,10 +38,18 @@ document.addEventListener("DOMContentLoaded", function () {
     }
   }
 
-  // Abre sozinhos os grupos que já têm algum filtro ativo (por exemplo, vindo da URL).
+  /* ---------- "Mais filtros" ---------- */
+  const botaoFiltros = $("mais-filtros"), painelFiltros = $("filtros");
+  function mostrarFiltros(abrir) {
+    botaoFiltros.setAttribute("aria-expanded", String(abrir));
+    painelFiltros.hidden = !abrir;
+  }
+  botaoFiltros.addEventListener("click", () => mostrarFiltros(painelFiltros.hidden));
+
+  // Abre sozinhos o painel e os grupos que já têm algum filtro ativo (por exemplo, vindo da URL).
   function abrirAtivos() {
     for (const g of GRUPOS) if (ativosDe(g)) alternar($(g + "-b"), true);
-    if (marcadas().join() !== "openalex") alternar($("ac-bases-b"), true);
+    if (Array.from(painelFiltros.querySelectorAll("input, select")).some((c) => c.id !== "chave" && preenchido(c))) mostrarFiltros(true);
   }
 
   /* ---------- Perfis de bases ---------- */
@@ -153,7 +161,7 @@ document.addEventListener("DOMContentLoaded", function () {
   for (const tipo of ["input", "change"]) form.addEventListener(tipo, () => { atualizarContadores(); });
   form.addEventListener("submit", () => { $("limpar-aviso").textContent = ""; });
   // Voltar/avançar do navegador: o buscador.js preenche o formulário antes; aqui só atualizamos os resumos.
-  window.addEventListener("popstate", () => { atualizarPerfis(); atualizarCompatibilidade(); atualizarContadores(); });
+  window.addEventListener("popstate", () => { abrirAtivos(); atualizarPerfis(); atualizarCompatibilidade(); atualizarContadores(); });
 
   /* ---------- Tooltips (toque e teclado) ---------- */
   document.querySelectorAll(".ajuda").forEach((a) => {
