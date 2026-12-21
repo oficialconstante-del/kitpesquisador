@@ -23,11 +23,20 @@ scripts:
     <button class="botao" type="submit">Buscar</button>
   </div>
 
+  <div class="operadores operadores-topo" id="operadores" hidden role="group" aria-label="Inserir operador de busca no campo de termos" aria-describedby="dica-operadores">
+    <span class="operadores-rotulo">Inserir no campo de busca:</span>
+    <button type="button" class="botao botao-secundario botao-pequeno" title="Use em maiúsculas. Os operadores booleanos funcionam melhor no OpenAlex." data-op=" AND ">+ AND</button>
+    <button type="button" class="botao botao-secundario botao-pequeno" title="Use em maiúsculas. Os operadores booleanos funcionam melhor no OpenAlex." data-op=" OR ">+ OR</button>
+    <button type="button" class="botao botao-secundario botao-pequeno" title="Use em maiúsculas. Os operadores booleanos funcionam melhor no OpenAlex." data-op=" NOT ">+ NOT</button>
+    <button type="button" class="botao botao-secundario botao-pequeno" title="Use em maiúsculas. Os operadores booleanos funcionam melhor no OpenAlex." data-op="&quot;&quot;" data-cursor="-1">"Termo exato"</button>
+    <span id="dica-operadores" class="dica-fonte">Em maiúsculas; funcionam melhor no OpenAlex.</span>
+  </div>
+
   <div class="grade-filtros filtros-basicos">
     <div class="c2"><label for="de">Ano (de)</label><input id="de" type="number" inputmode="numeric" min="1000" max="2100" placeholder="2010"></div>
     <div class="c2"><label for="ate">Ano (até)</label><input id="ate" type="number" inputmode="numeric" min="1000" max="2100" placeholder="2026"></div>
-    <div class="c4"><label for="idioma">Idioma</label><select id="idioma"></select><span id="dica-idioma" class="dica-fonte"></span></div>
-    <div class="c4 basico-oa"><label class="marcador"><input id="oa" type="checkbox"> Somente acesso aberto</label><span id="dica-oa" class="dica-fonte"></span></div>
+    <div class="c4"><label for="idioma">Idioma</label><select id="idioma"></select></div>
+    <div class="c4 basico-oa"><label class="marcador"><input id="oa" type="checkbox"> Somente acesso aberto</label></div>
   </div>
 
     <div class="acordeoes acordeao-bases">
@@ -46,6 +55,7 @@ scripts:
   <div class="filtros" id="filtros" hidden>
     <fieldset class="secao-filtros" id="ac-termos">
       <legend><span class="secao-num" aria-hidden="true">1</span> O que buscar <span class="selo" id="ac-termos-n" hidden></span></legend>
+      <p class="nota-combinacao">A obra deve atender a <strong>todos</strong> os campos preenchidos (E). Só as palavras-chave, entre si, podem ser combinadas por OU; os termos excluídos são retirados (NÃO). Bases sem busca booleana tratam os termos como texto livre.</p>
       <div class="grade-filtros grade-termos">
         <div class="c4"><label for="campo">Buscar em</label><select id="campo" aria-describedby="dica-campo"></select><span id="dica-campo" class="dica-fonte">Só o OpenAlex oferece esta escolha.</span></div>
         <div class="c8"><label for="kw">Palavras-chave</label>
@@ -58,14 +68,6 @@ scripts:
         <div class="c6"><label for="tit">Palavras do título</label><input id="tit" type="text" maxlength="200" placeholder="Ex.: microhistória"></div>
         <div class="c6"><label for="excluir">Excluir termos</label><input id="excluir" type="text" maxlength="300" placeholder="Ex.: biologia, entomologia"></div>
       </div>
-  <div class="operadores" role="group" aria-label="Inserir operador de busca no campo de termos" aria-describedby="dica-operadores">
-    <span class="operadores-rotulo">Inserir no termo principal:</span>
-    <button type="button" class="botao botao-secundario botao-pequeno" title="Use em maiúsculas. Os operadores booleanos funcionam melhor no OpenAlex." data-op=" AND ">+ AND</button>
-    <button type="button" class="botao botao-secundario botao-pequeno" title="Use em maiúsculas. Os operadores booleanos funcionam melhor no OpenAlex." data-op=" OR ">+ OR</button>
-    <button type="button" class="botao botao-secundario botao-pequeno" title="Use em maiúsculas. Os operadores booleanos funcionam melhor no OpenAlex." data-op=" NOT ">+ NOT</button>
-    <button type="button" class="botao botao-secundario botao-pequeno" title="Use em maiúsculas. Os operadores booleanos funcionam melhor no OpenAlex." data-op="&quot;&quot;" data-cursor="-1">"Termo exato"</button>
-    <span id="dica-operadores" class="dica-fonte">Em maiúsculas; funcionam melhor no OpenAlex.</span>
-  </div>
     </fieldset>
     <fieldset class="secao-filtros" id="ac-recorte">
       <legend><span class="secao-num" aria-hidden="true">2</span> Recorte <span class="selo" id="ac-recorte-n" hidden></span></legend>
@@ -80,24 +82,29 @@ scripts:
     <fieldset class="secao-filtros" id="ac-autoria">
       <legend><span class="secao-num" aria-hidden="true">3</span> Autoria e publicação <span class="selo" id="ac-autoria-n" hidden></span></legend>
       <div class="grade-filtros">
-        <div class="c4"><label for="aut">Autor</label><input id="aut" type="text" maxlength="200" placeholder="Ex.: Carlo Ginzburg"></div>
-        <div class="c4"><div class="rotulo-linha"><label for="orcid">ORCID do autor</label>{% set dicaId = "dica-orcid" %}{% set dicaRot = "O que é ORCID?" %}{% set dicaTxt = "Código de 16 dígitos que identifica um pesquisador de forma única, mesmo que ele mude de nome ou de instituição." %}{% include "ajuda.njk" %}</div><input id="orcid" type="text" inputmode="text" maxlength="19" autocomplete="off" placeholder="0000-0000-0000-000X"></div>
-        <div class="c4"><div class="rotulo-linha"><label for="inst">Instituição / ROR</label>{% set dicaId = "dica-ror" %}{% set dicaRot = "O que é ROR?" %}{% set dicaTxt = "Identificador aberto de instituições de pesquisa (ex.: https://ror.org/036rp1748), que evita confundir nomes parecidos." %}{% include "ajuda.njk" %}</div><input id="inst" type="text" maxlength="200" placeholder="Nome da instituição ou https://ror.org/…"></div>
-        <div class="c6"><label for="pub">Publicação (periódico ou editora)</label><input id="pub" type="text" maxlength="200" placeholder="Periódico ou editora"></div>
-        <div class="c3"><label for="issn">ISSN</label><input id="issn" type="text" inputmode="numeric" maxlength="9" placeholder="0000-0000"></div>
-        <div class="c3"><label for="isbn">ISBN</label><input id="isbn" type="text" inputmode="numeric" maxlength="17" placeholder="10 ou 13 dígitos"></div>
-        <div class="c7"><label for="doi">DOI</label><input id="doi" type="text" maxlength="300" autocomplete="off" placeholder="10.1590/… ou link https://doi.org/…"></div>
-        <div class="c5"><label for="fomento">Agência de fomento</label><input id="fomento" type="text" maxlength="200" placeholder="Ex.: CAPES, CNPq, FAPESP"></div>
+        <div class="c6"><label for="aut">Autor</label><input id="aut" type="text" maxlength="200" placeholder="Ex.: Carlo Ginzburg"></div>
+        <div class="c6"><div class="rotulo-linha"><label for="inst">Instituição / ROR</label>{% set dicaId = "dica-ror" %}{% set dicaRot = "O que é ROR?" %}{% set dicaTxt = "Identificador aberto de instituições de pesquisa (ex.: https://ror.org/036rp1748), que evita confundir nomes parecidos." %}{% include "ajuda.njk" %}</div><input id="inst" type="text" maxlength="200" placeholder="Nome da instituição ou https://ror.org/…"></div>
+        <div class="c7"><label for="pub">Publicação (periódico ou editora)</label><input id="pub" type="text" maxlength="200" placeholder="Periódico ou editora"></div>
+        <div class="c5"><label for="doi">DOI</label><input id="doi" type="text" maxlength="300" autocomplete="off" placeholder="10.1590/… ou link https://doi.org/…"></div>
       </div>
       <div class="marcadores">
         <label class="marcador"><input id="br" type="checkbox"> Com autor em instituição brasileira</label>
       </div>
+      <details class="identificadores" id="identificadores">
+        <summary>Identificadores e fomento (ORCID, ISSN, ISBN, agência)</summary>
+        <div class="grade-filtros">
+          <div class="c3"><div class="rotulo-linha"><label for="orcid">ORCID do autor</label>{% set dicaId = "dica-orcid" %}{% set dicaRot = "O que é ORCID?" %}{% set dicaTxt = "Código de 16 dígitos que identifica um pesquisador de forma única, mesmo que ele mude de nome ou de instituição." %}{% include "ajuda.njk" %}</div><input id="orcid" type="text" inputmode="text" maxlength="19" autocomplete="off" placeholder="0000-0000-0000-000X"></div>
+          <div class="c3"><label for="issn">ISSN</label><input id="issn" type="text" inputmode="numeric" maxlength="9" placeholder="0000-0000"></div>
+          <div class="c3"><label for="isbn">ISBN</label><input id="isbn" type="text" inputmode="numeric" maxlength="17" placeholder="10 ou 13 dígitos"></div>
+          <div class="c3"><label for="fomento">Agência de fomento</label><input id="fomento" type="text" maxlength="200" placeholder="Ex.: CAPES, CNPq, FAPESP"></div>
+        </div>
+      </details>
     </fieldset>
     <fieldset class="secao-filtros" id="ac-metricas">
       <legend><span class="secao-num" aria-hidden="true">4</span> Qualidade e quantidade <span class="selo" id="ac-metricas-n" hidden></span></legend>
       <div class="grade-filtros">
         <div class="c4"><label for="mincit">Mínimo de citações</label><input id="mincit" type="number" inputmode="numeric" min="0" placeholder="Ex.: 10"></div>
-        <div class="c4"><label for="ord">Ordem pedida às bases</label><select id="ord"></select></div>
+        <div class="c4"><label for="ord">Prioridade na coleta</label><select id="ord" aria-describedby="dica-ord"></select><span id="dica-ord" class="dica-fonte">Define quais obras as bases enviam. “Ordenar por”, nos resultados, só reorganiza as já recebidas.</span></div>
         <div class="c4"><label for="n">Máximo de resultados</label><select id="n"></select></div>
       </div>
       <div class="marcadores">
@@ -112,6 +119,7 @@ scripts:
           <input id="chave" type="password" autocomplete="off" placeholder="Cole aqui a sua chave gratuita">
           <p class="aviso">Sem chave, cada rede de internet divide um limite diário gratuito do OpenAlex. Com uma <a href="https://openalex.org/settings/api" rel="noopener noreferrer">chave gratuita</a>, o limite é maior e só seu. A chave fica salva apenas neste navegador e nunca passa por este site.</p>
     </details>
+    <p id="resumo-consulta" class="resumo-consulta"></p>
     <div class="rodape-filtros">
   <div id="buscas-recentes" class="buscas-recentes" hidden>
     <span class="operadores-rotulo">Buscas recentes:</span>
@@ -120,6 +128,7 @@ scripts:
   </div>
       <span id="limpar-aviso" class="dica-fonte" role="status"></span>
       <button type="button" id="limpar-filtros" class="botao botao-secundario botao-pequeno" title="Restaura todos os filtros. O termo de busca e as bases marcadas são mantidos.">Limpar filtros</button>
+      <button type="submit" class="botao">Buscar</button>
     </div>
   </div>
 </form>
