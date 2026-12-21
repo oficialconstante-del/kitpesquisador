@@ -23,6 +23,13 @@ scripts:
     <button class="botao" type="submit">Buscar</button>
   </div>
 
+  <div class="grade-filtros filtros-basicos">
+    <div class="c2"><label for="de">Ano (de)</label><input id="de" type="number" inputmode="numeric" min="1000" max="2100" placeholder="2010"></div>
+    <div class="c2"><label for="ate">Ano (até)</label><input id="ate" type="number" inputmode="numeric" min="1000" max="2100" placeholder="2026"></div>
+    <div class="c4"><label for="idioma">Idioma</label><select id="idioma"></select><span id="dica-idioma" class="dica-fonte"></span></div>
+    <div class="c4 basico-oa"><label class="marcador"><input id="oa" type="checkbox"> Somente acesso aberto</label><span id="dica-oa" class="dica-fonte"></span></div>
+  </div>
+
     <div class="acordeoes acordeao-bases">
       <section class="acordeao">
         <h3><button type="button" class="acordeao-botao" id="ac-bases-b" aria-expanded="false" aria-controls="ac-bases">Bases de dados (13) <span class="selo" id="ac-bases-n"></span></button></h3>
@@ -68,14 +75,10 @@ scripts:
     <fieldset class="secao-filtros" id="ac-recorte">
       <legend><span class="secao-num" aria-hidden="true">2</span> Recorte <span class="selo" id="ac-recorte-n" hidden></span></legend>
       <div class="grade-filtros">
-        <div class="c3"><label for="de">Ano (de)</label><input id="de" type="number" inputmode="numeric" min="1000" max="2100" placeholder="2010"></div>
-        <div class="c3"><label for="ate">Ano (até)</label><input id="ate" type="number" inputmode="numeric" min="1000" max="2100" placeholder="2026"></div>
-        <div class="c3"><label for="idioma">Idioma</label><select id="idioma"></select></div>
-        <div class="c3"><label for="tipo">Tipo de documento</label><select id="tipo"></select></div>
+        <div class="c6"><label for="tipo">Tipo de documento</label><select id="tipo"></select></div>
         <div class="c6"><label for="area">Área do conhecimento</label><select id="area"></select></div>
       </div>
       <div class="marcadores">
-        <label class="marcador"><input id="oa" type="checkbox"> Somente acesso aberto</label>
         <label class="marcador campo-licenca" id="campo-licenca" hidden>Licença <select id="lic" aria-label="Licença aberta"></select></label>
       </div>
     </fieldset>
