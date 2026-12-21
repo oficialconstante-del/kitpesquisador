@@ -92,7 +92,6 @@ document.addEventListener("DOMContentLoaded", function () {
   const painelFiltros = $("filtros");
   function mostrarFiltros(avancada) {
     painelFiltros.hidden = !avancada;
-    $("operadores").hidden = !avancada;
     $("aba-simples").setAttribute("aria-pressed", String(!avancada));
     $("aba-avancada").setAttribute("aria-pressed", String(avancada));
   }
