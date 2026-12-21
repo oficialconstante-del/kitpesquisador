@@ -1599,3 +1599,11 @@ html.est-aberto { overflow: hidden; }
 .cartao-basico.operadores { align-items: stretch; flex-wrap: nowrap; }
 .cartao-basico .grade-filtros { margin: 0; }
 .botoes-operadores .botao { padding-inline: 0.25rem; white-space: nowrap; }
+
+/* Critérios de ordenação: um cartão pequeno por tipo */
+.ordem-grupos { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--espaco-3); }
+.ordem-grupo { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 0.4rem; padding: var(--espaco-3); border: 1px solid var(--cor-primaria); border-top-width: 3px; border-radius: var(--raio-pequeno); background: var(--cor-superficie); }
+.ordem-grupo-rotulo { flex: none; display: flex; align-items: flex-end; min-height: 2.4em; text-transform: uppercase; letter-spacing: 0.03em; font-weight: 700; }
+.ordem-grupo .chip-ordem { display: flex; align-items: center; justify-content: center; gap: 0.35rem; width: 100%; min-height: 2.5rem; text-align: center; }
+@media (max-width: 46rem) { .ordem-grupos { grid-template-columns: 1fr; } .ordem-grupo-rotulo { min-height: 0; } }
+.barra-resultados .ordem-bloco:has(.ordem-avancada[open]) { flex-basis: 100%; }
