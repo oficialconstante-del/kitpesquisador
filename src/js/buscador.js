@@ -1469,8 +1469,9 @@ if (typeof document !== "undefined") {
     // Cartão de métricas de uma obra só, ao lado do resultado (mesmas definições do quadro geral, aplicadas a 1 obra).
     function cartaoMetricasObra(r) {
       const m = calcularMetricas([r], new Date().getFullYear(), r.fontes && r.fontes.length ? r.fontes : fontesAtuais);
-      const aside = el("details", "resultado-metricas");
-      aside.appendChild(el("summary", "", "Ver métricas"));
+      const aside = el("aside", "resultado-metricas");
+      aside.setAttribute("aria-label", "Métricas desta obra");
+      aside.appendChild(el("h4", "", "Métricas da obra"));
       const dl = el("dl");
       const linhas = [
         ["Citações", m.semDado ? "—" : nf.format(m.citacoes)],
@@ -1589,9 +1590,9 @@ if (typeof document !== "undefined") {
         mais.append(el("summary", "", "Mais opções"), extras);
         recolhidos.appendChild(mais);
       }
-      recolhidos.appendChild(cartaoMetricasObra(r));
       corpo.appendChild(recolhidos);
       li.appendChild(corpo);
+      li.appendChild(cartaoMetricasObra(r));
       return li;
     }
 
