@@ -32,101 +32,90 @@ scripts:
       </section>
     </div>
     <div class="topo-filtros">
-      <h2 class="titulo-filtros"><button type="button" id="mais-filtros" class="botao botao-secundario botao-pequeno" aria-expanded="false" aria-controls="filtros">Mais filtros <span id="filtros-contagem" class="selo" hidden></span></button></h2>
-      <button type="button" id="limpar-filtros" class="botao botao-secundario botao-pequeno" title="Restaura todos os filtros. O termo de busca e as bases marcadas são mantidos.">Limpar filtros</button>
+      <h2 class="titulo-filtros"><button type="button" id="mais-filtros" class="botao botao-secundario botao-pequeno" aria-expanded="false" aria-controls="filtros">Filtros avançados <span id="filtros-contagem" class="selo" hidden></span></button></h2>
       <span id="limpar-aviso" class="dica-fonte" role="status"></span>
     </div>
 
   <div class="filtros" id="filtros" hidden>
-  <div id="buscas-recentes" class="buscas-recentes" hidden>
-    <span class="operadores-rotulo">Buscas recentes:</span>
-    <span id="recentes-chips" class="recentes-chips"></span>
-    <button type="button" id="recentes-limpar" class="botao-link">Limpar histórico</button>
-  </div>
-  <div class="operadores" role="group" aria-label="Inserir operador de busca no campo de termos" aria-describedby="dica-operadores">
-    <span class="operadores-rotulo">Inserir:</span>
-    <button type="button" class="botao botao-secundario botao-pequeno" title="Use em maiúsculas. Os operadores booleanos funcionam melhor no OpenAlex." data-op=" AND ">+ AND</button>
-    <button type="button" class="botao botao-secundario botao-pequeno" title="Use em maiúsculas. Os operadores booleanos funcionam melhor no OpenAlex." data-op=" OR ">+ OR</button>
-    <button type="button" class="botao botao-secundario botao-pequeno" title="Use em maiúsculas. Os operadores booleanos funcionam melhor no OpenAlex." data-op=" NOT ">+ NOT</button>
-    <button type="button" class="botao botao-secundario botao-pequeno" title="Use em maiúsculas. Os operadores booleanos funcionam melhor no OpenAlex." data-op="&quot;&quot;" data-cursor="-1">"Termo exato"</button>
-    <span id="dica-operadores" class="dica-fonte">Em maiúsculas; funcionam melhor no OpenAlex.</span>
-  </div>
-  <div class="escopo">
-    <label for="campo">Buscar em</label>
-    <select id="campo" aria-describedby="dica-campo"></select>
-    <span id="dica-campo" class="dica-fonte">Vale para o termo principal e as palavras-chave. Só o OpenAlex oferece esta escolha.</span>
-  </div>
-    <div class="grade-filtros filtros-principais">
-      <div class="c3"><label for="de">Ano (de)</label><input id="de" type="number" inputmode="numeric" min="1000" max="2100" placeholder="2010"></div>
-      <div class="c3"><label for="ate">Ano (até)</label><input id="ate" type="number" inputmode="numeric" min="1000" max="2100" placeholder="2026"></div>
-      <div class="c3"><label for="idioma">Idioma</label><select id="idioma"></select></div>
-      <div class="c3"><label for="area">Área do conhecimento</label><select id="area"></select></div>
-    </div>
-    <div class="marcadores">
-      <label class="marcador"><input id="oa" type="checkbox"> Somente acesso aberto</label>
-      <label class="marcador campo-licenca" id="campo-licenca" hidden>Licença <select id="lic" aria-label="Licença aberta"></select></label>
-    </div>
-
-    <div class="acordeoes">
-      <section class="acordeao">
-        <h3><button type="button" class="acordeao-botao" id="ac-termos-b" aria-expanded="false" aria-controls="ac-termos">Termos e palavras-chave <span class="selo" id="ac-termos-n" hidden></span></button></h3>
-        <div class="acordeao-painel" id="ac-termos" role="region" aria-labelledby="ac-termos-b" hidden>
-          <div class="grade-filtros grade-termos">
-            <div class="c12"><label for="kw">Palavras-chave</label>
+    <fieldset class="secao-filtros" id="ac-termos">
+      <legend><span class="secao-num" aria-hidden="true">1</span> O que buscar <span class="selo" id="ac-termos-n" hidden></span></legend>
+      <div class="grade-filtros grade-termos">
+        <div class="c4"><label for="campo">Buscar em</label><select id="campo" aria-describedby="dica-campo"></select><span id="dica-campo" class="dica-fonte">Só o OpenAlex oferece esta escolha.</span></div>
+        <div class="c8"><label for="kw">Palavras-chave</label>
               <div class="linha-kw">
                 <input id="kw" type="text" maxlength="200" aria-describedby="dica-kw" placeholder="Ex.: história global, historiografia">
                 <select id="kwop" aria-label="Combinação das palavras-chave"><option value="AND">Todas (AND)</option><option value="OR">Qualquer uma (OR)</option></select>
               </div>
               <span id="dica-kw" class="dica-fonte">Separe vários termos por vírgula.</span>
             </div>
-            <div class="c6"><label for="tit">Palavras do título</label><input id="tit" type="text" maxlength="200" placeholder="Ex.: microhistória"></div>
-            <div class="c6"><label for="excluir">Excluir termos</label><input id="excluir" type="text" maxlength="300" placeholder="Ex.: biologia, entomologia"></div>
-          </div>
-        </div>
-      </section>
-
-      <section class="acordeao">
-        <h3><button type="button" class="acordeao-botao" id="ac-autoria-b" aria-expanded="false" aria-controls="ac-autoria">Autoria e instituição <span class="selo" id="ac-autoria-n" hidden></span></button></h3>
-        <div class="acordeao-painel" id="ac-autoria" role="region" aria-labelledby="ac-autoria-b" hidden>
-          <div class="grade-filtros">
-            <div class="c4"><label for="aut">Autor</label><input id="aut" type="text" maxlength="200" placeholder="Ex.: Carlo Ginzburg"></div>
-            <div class="c4"><div class="rotulo-linha"><label for="orcid">ORCID do autor</label>{% set dicaId = "dica-orcid" %}{% set dicaRot = "O que é ORCID?" %}{% set dicaTxt = "Código de 16 dígitos que identifica um pesquisador de forma única, mesmo que ele mude de nome ou de instituição." %}{% include "ajuda.njk" %}</div><input id="orcid" type="text" inputmode="text" maxlength="19" autocomplete="off" placeholder="0000-0000-0000-000X"></div>
-            <div class="c4"><div class="rotulo-linha"><label for="inst">Instituição / ROR</label>{% set dicaId = "dica-ror" %}{% set dicaRot = "O que é ROR?" %}{% set dicaTxt = "Identificador aberto de instituições de pesquisa (ex.: https://ror.org/036rp1748), que evita confundir nomes parecidos." %}{% include "ajuda.njk" %}</div><input id="inst" type="text" maxlength="200" placeholder="Nome da instituição ou https://ror.org/…"></div>
-            <div class="c7"><label for="doi">DOI</label><input id="doi" type="text" maxlength="300" autocomplete="off" placeholder="10.1590/… ou link https://doi.org/…"></div>
-            <div class="c5"><label for="fomento">Agência de fomento</label><input id="fomento" type="text" maxlength="200" placeholder="Ex.: CAPES, CNPq, FAPESP"></div>
-          </div>
-        </div>
-      </section>
-
-      <section class="acordeao">
-        <h3><button type="button" class="acordeao-botao" id="ac-metricas-b" aria-expanded="false" aria-controls="ac-metricas">Métricas e publicação <span class="selo" id="ac-metricas-n" hidden></span></button></h3>
-        <div class="acordeao-painel" id="ac-metricas" role="region" aria-labelledby="ac-metricas-b" hidden>
-          <div class="grade-filtros">
-            <div class="c3"><label for="mincit">Mínimo de citações</label><input id="mincit" type="number" inputmode="numeric" min="0" placeholder="Ex.: 10"></div>
-            <div class="c6"><label for="pub">Publicação (periódico ou editora)</label><input id="pub" type="text" maxlength="200" placeholder="Periódico ou editora"></div>
-            <div class="c3"><label for="tipo">Tipo de documento</label><select id="tipo"></select></div>
-            <div class="c2"><label for="issn">ISSN</label><input id="issn" type="text" inputmode="numeric" maxlength="9" placeholder="0000-0000"></div>
-            <div class="c4"><label for="isbn">ISBN</label><input id="isbn" type="text" inputmode="numeric" maxlength="17" placeholder="10 ou 13 dígitos"></div>
-            <div class="c3"><label for="ord">Ordem pedida às bases</label><select id="ord"></select></div>
-            <div class="c3"><label for="n">Máximo de resultados</label><select id="n"></select></div>
-          </div>
-          <div class="marcadores">
-            <label class="marcador"><input id="br" type="checkbox"> Com autor em instituição brasileira</label>
-            <label class="marcador"><input id="retr" type="checkbox" checked> Excluir obras retratadas</label>
-            <label class="marcador"><input id="rev" type="checkbox"> Somente revisadas por pares</label>
-          </div>
-          <p class="nota-ajuda">Com 50 resultados ou mais, o painel de métricas calcula h-index e g-index das obras encontradas. {% set dicaId = "dica-gindex" %}{% set dicaRot = "O que é g-index?" %}{% set dicaTxt = "Medida de impacto que dá mais peso às obras mais citadas: é o maior número g tal que as g obras mais citadas somam, juntas, ao menos g² citações." %}{% include "ajuda.njk" %}</p>
-        </div>
-      </section>
-
-      <section class="acordeao">
-        <h3><button type="button" class="acordeao-botao" id="ac-api-b" aria-expanded="false" aria-controls="ac-api">Configurações de API</button></h3>
-        <div class="acordeao-painel" id="ac-api" role="region" aria-labelledby="ac-api-b" hidden>
+        <div class="c6"><label for="tit">Palavras do título</label><input id="tit" type="text" maxlength="200" placeholder="Ex.: microhistória"></div>
+        <div class="c6"><label for="excluir">Excluir termos</label><input id="excluir" type="text" maxlength="300" placeholder="Ex.: biologia, entomologia"></div>
+      </div>
+  <div class="operadores" role="group" aria-label="Inserir operador de busca no campo de termos" aria-describedby="dica-operadores">
+    <span class="operadores-rotulo">Inserir no termo principal:</span>
+    <button type="button" class="botao botao-secundario botao-pequeno" title="Use em maiúsculas. Os operadores booleanos funcionam melhor no OpenAlex." data-op=" AND ">+ AND</button>
+    <button type="button" class="botao botao-secundario botao-pequeno" title="Use em maiúsculas. Os operadores booleanos funcionam melhor no OpenAlex." data-op=" OR ">+ OR</button>
+    <button type="button" class="botao botao-secundario botao-pequeno" title="Use em maiúsculas. Os operadores booleanos funcionam melhor no OpenAlex." data-op=" NOT ">+ NOT</button>
+    <button type="button" class="botao botao-secundario botao-pequeno" title="Use em maiúsculas. Os operadores booleanos funcionam melhor no OpenAlex." data-op="&quot;&quot;" data-cursor="-1">"Termo exato"</button>
+    <span id="dica-operadores" class="dica-fonte">Em maiúsculas; funcionam melhor no OpenAlex.</span>
+  </div>
+    </fieldset>
+    <fieldset class="secao-filtros" id="ac-recorte">
+      <legend><span class="secao-num" aria-hidden="true">2</span> Recorte <span class="selo" id="ac-recorte-n" hidden></span></legend>
+      <div class="grade-filtros">
+        <div class="c3"><label for="de">Ano (de)</label><input id="de" type="number" inputmode="numeric" min="1000" max="2100" placeholder="2010"></div>
+        <div class="c3"><label for="ate">Ano (até)</label><input id="ate" type="number" inputmode="numeric" min="1000" max="2100" placeholder="2026"></div>
+        <div class="c3"><label for="idioma">Idioma</label><select id="idioma"></select></div>
+        <div class="c3"><label for="tipo">Tipo de documento</label><select id="tipo"></select></div>
+        <div class="c6"><label for="area">Área do conhecimento</label><select id="area"></select></div>
+      </div>
+      <div class="marcadores">
+        <label class="marcador"><input id="oa" type="checkbox"> Somente acesso aberto</label>
+        <label class="marcador campo-licenca" id="campo-licenca" hidden>Licença <select id="lic" aria-label="Licença aberta"></select></label>
+      </div>
+    </fieldset>
+    <fieldset class="secao-filtros" id="ac-autoria">
+      <legend><span class="secao-num" aria-hidden="true">3</span> Autoria e publicação <span class="selo" id="ac-autoria-n" hidden></span></legend>
+      <div class="grade-filtros">
+        <div class="c4"><label for="aut">Autor</label><input id="aut" type="text" maxlength="200" placeholder="Ex.: Carlo Ginzburg"></div>
+        <div class="c4"><div class="rotulo-linha"><label for="orcid">ORCID do autor</label>{% set dicaId = "dica-orcid" %}{% set dicaRot = "O que é ORCID?" %}{% set dicaTxt = "Código de 16 dígitos que identifica um pesquisador de forma única, mesmo que ele mude de nome ou de instituição." %}{% include "ajuda.njk" %}</div><input id="orcid" type="text" inputmode="text" maxlength="19" autocomplete="off" placeholder="0000-0000-0000-000X"></div>
+        <div class="c4"><div class="rotulo-linha"><label for="inst">Instituição / ROR</label>{% set dicaId = "dica-ror" %}{% set dicaRot = "O que é ROR?" %}{% set dicaTxt = "Identificador aberto de instituições de pesquisa (ex.: https://ror.org/036rp1748), que evita confundir nomes parecidos." %}{% include "ajuda.njk" %}</div><input id="inst" type="text" maxlength="200" placeholder="Nome da instituição ou https://ror.org/…"></div>
+        <div class="c6"><label for="pub">Publicação (periódico ou editora)</label><input id="pub" type="text" maxlength="200" placeholder="Periódico ou editora"></div>
+        <div class="c3"><label for="issn">ISSN</label><input id="issn" type="text" inputmode="numeric" maxlength="9" placeholder="0000-0000"></div>
+        <div class="c3"><label for="isbn">ISBN</label><input id="isbn" type="text" inputmode="numeric" maxlength="17" placeholder="10 ou 13 dígitos"></div>
+        <div class="c7"><label for="doi">DOI</label><input id="doi" type="text" maxlength="300" autocomplete="off" placeholder="10.1590/… ou link https://doi.org/…"></div>
+        <div class="c5"><label for="fomento">Agência de fomento</label><input id="fomento" type="text" maxlength="200" placeholder="Ex.: CAPES, CNPq, FAPESP"></div>
+      </div>
+      <div class="marcadores">
+        <label class="marcador"><input id="br" type="checkbox"> Com autor em instituição brasileira</label>
+      </div>
+    </fieldset>
+    <fieldset class="secao-filtros" id="ac-metricas">
+      <legend><span class="secao-num" aria-hidden="true">4</span> Qualidade e quantidade <span class="selo" id="ac-metricas-n" hidden></span></legend>
+      <div class="grade-filtros">
+        <div class="c4"><label for="mincit">Mínimo de citações</label><input id="mincit" type="number" inputmode="numeric" min="0" placeholder="Ex.: 10"></div>
+        <div class="c4"><label for="ord">Ordem pedida às bases</label><select id="ord"></select></div>
+        <div class="c4"><label for="n">Máximo de resultados</label><select id="n"></select></div>
+      </div>
+      <div class="marcadores">
+        <label class="marcador"><input id="retr" type="checkbox" checked> Excluir obras retratadas</label>
+        <label class="marcador"><input id="rev" type="checkbox"> Somente revisadas por pares</label>
+      </div>
+      <p class="nota-ajuda">Com 50 resultados ou mais, o painel de métricas calcula h-index e g-index das obras encontradas. {% set dicaId = "dica-gindex" %}{% set dicaRot = "O que é g-index?" %}{% set dicaTxt = "Medida de impacto que dá mais peso às obras mais citadas: é o maior número g tal que as g obras mais citadas somam, juntas, ao menos g² citações." %}{% include "ajuda.njk" %}</p>
+    </fieldset>
+    <details class="api-filtros">
+      <summary>Chave de API do OpenAlex (opcional)</summary>
           <div class="rotulo-linha"><label for="chave">Chave de API do OpenAlex (opcional)</label>{% set dicaId = "dica-chave" %}{% set dicaRot = "O que é a chave de API do OpenAlex?" %}{% set dicaTxt = "Código gratuito que identifica você no OpenAlex e libera um limite diário de consultas maior e só seu." %}{% include "ajuda.njk" %}</div>
           <input id="chave" type="password" autocomplete="off" placeholder="Cole aqui a sua chave gratuita">
           <p class="aviso">Sem chave, cada rede de internet divide um limite diário gratuito do OpenAlex. Com uma <a href="https://openalex.org/settings/api" rel="noopener noreferrer">chave gratuita</a>, o limite é maior e só seu. A chave fica salva apenas neste navegador e nunca passa por este site.</p>
-        </div>
-      </section>
+    </details>
+    <div class="rodape-filtros">
+  <div id="buscas-recentes" class="buscas-recentes" hidden>
+    <span class="operadores-rotulo">Buscas recentes:</span>
+    <span id="recentes-chips" class="recentes-chips"></span>
+    <button type="button" id="recentes-limpar" class="botao-link">Limpar histórico</button>
+  </div>
+      <button type="button" id="limpar-filtros" class="botao botao-secundario botao-pequeno" title="Restaura todos os filtros. O termo de busca e as bases marcadas são mantidos.">Limpar filtros</button>
     </div>
   </div>
 </form>
@@ -236,7 +225,7 @@ scripts:
     <li>Comece pela opção "Título e resumo", que é mais precisa. Se vierem poucos resultados, tente "Texto completo".</li>
     <li>Para literatura em português, filtre o idioma e experimente "Com autor em instituição brasileira".</li>
     <li>Em "Mais citados", resultados antigos tendem a aparecer primeiro, pois tiveram mais tempo para serem citados.</li>
-    <li>Em <strong>Mais filtros</strong>, os grupos Termos, Autoria e Instituição e Métricas e Publicação têm campos para <strong>autor</strong>, <strong>palavras do título</strong>, <strong>publicação</strong> (periódico ou editora), <strong>ISSN</strong> e <strong>palavras-chave</strong>; eles podem ser usados com ou sem o termo geral. Cada base aplica os que oferece e a página avisa quais foram ignorados.</li>
+    <li>Em <strong>Filtros avançados</strong> há campos para <strong>autor</strong>, <strong>palavras do título</strong>, <strong>publicação</strong> (periódico ou editora), <strong>ISSN</strong> e <strong>palavras-chave</strong>; eles podem ser usados com ou sem o termo geral. Cada base aplica os que oferece e a página avisa quais foram ignorados.</li>
     <li>Com "Máximo de resultados" em 50, 100 ou 200, a busca carrega várias páginas de uma vez (sem paginação) e o painel <strong>Métricas de citação</strong> mostra obras, citações, citações por ano, h-index, g-index e outras medidas dessas obras. Marque obras para calcular só as delas.</li>
     <li>Cole um <strong>DOI</strong> (puro ou em link) para localizar a obra direto no OpenAlex, no Crossref e no DataCite. <strong>ORCID</strong>, <strong>instituição (nome ou ROR)</strong>, <strong>agência de fomento</strong> e <strong>ISBN</strong> refinam a busca por autoria e edição; cada base aplica os filtros que oferece e a barra de status avisa os ignorados.</li>
     <li><strong>Excluir termos</strong> descarta obras com essas palavras no título ou no resumo. <strong>Mínimo de citações</strong> pula as bases sem dados de citação (BDTD, DOAJ, HAL e Zenodo). "Excluir obras retratadas" vem marcado: a verificação vale para OpenAlex, Crossref e Europe PMC.</li>
