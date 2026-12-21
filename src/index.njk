@@ -13,6 +13,10 @@ scripts:
 
 <form id="busca" class="buscador cartao" role="search" autocomplete="off"
       data-openalex="{{ site.buscador.openalexBase }}" data-crossref="{{ site.buscador.crossrefBase }}" data-email="{{ site.email }}">
+  <div id="abas-busca" class="abas-busca" role="group" aria-label="Modo de busca" hidden>
+    <button type="button" id="aba-simples" aria-pressed="false">Busca simples</button>
+    <button type="button" id="aba-avancada" aria-pressed="true">Busca avançada</button>
+  </div>
   <label for="q" class="so-leitor-de-tela">Termos de busca</label>
   <div class="linha-busca">
     <input id="q" name="q" type="search" placeholder="Ex.: historiografia do Brasil Império, filosofia da ciência, Popper" maxlength="300" autofocus>
@@ -33,7 +37,7 @@ scripts:
       </section>
     </div>
     <div class="topo-filtros">
-      <h2 class="titulo-filtros"><button type="button" id="mais-filtros" class="botao botao-secundario botao-pequeno" aria-expanded="false" aria-controls="filtros">Filtros avançados <span id="filtros-contagem" class="selo" hidden></span></button></h2>
+      <h2 class="titulo-filtros"><button type="button" id="mais-filtros" class="botao botao-secundario botao-pequeno" aria-expanded="false" aria-controls="filtros">Busca avançada <span id="filtros-contagem" class="selo" hidden></span></button></h2>
       <span id="limpar-aviso" class="dica-fonte" role="status"></span>
     </div>
 
@@ -226,7 +230,7 @@ scripts:
     <li>Comece pela opção "Título e resumo", que é mais precisa. Se vierem poucos resultados, tente "Texto completo".</li>
     <li>Para literatura em português, filtre o idioma e experimente "Com autor em instituição brasileira".</li>
     <li>Em "Mais citados", resultados antigos tendem a aparecer primeiro, pois tiveram mais tempo para serem citados.</li>
-    <li>Em <strong>Filtros avançados</strong> há campos para <strong>autor</strong>, <strong>palavras do título</strong>, <strong>publicação</strong> (periódico ou editora), <strong>ISSN</strong> e <strong>palavras-chave</strong>; eles podem ser usados com ou sem o termo geral. Cada base aplica os que oferece e a página avisa quais foram ignorados.</li>
+    <li>Na <strong>Busca avançada</strong> há campos para <strong>autor</strong>, <strong>palavras do título</strong>, <strong>publicação</strong> (periódico ou editora), <strong>ISSN</strong> e <strong>palavras-chave</strong>; eles podem ser usados com ou sem o termo geral. Cada base aplica os que oferece e a página avisa quais foram ignorados.</li>
     <li>Com "Máximo de resultados" em 50, 100 ou 200, a busca carrega várias páginas de uma vez (sem paginação) e o painel <strong>Métricas de citação</strong> mostra obras, citações, citações por ano, h-index, g-index e outras medidas dessas obras. Marque obras para calcular só as delas.</li>
     <li>Cole um <strong>DOI</strong> (puro ou em link) para localizar a obra direto no OpenAlex, no Crossref e no DataCite. <strong>ORCID</strong>, <strong>instituição (nome ou ROR)</strong>, <strong>agência de fomento</strong> e <strong>ISBN</strong> refinam a busca por autoria e edição; cada base aplica os filtros que oferece e a barra de status avisa os ignorados.</li>
     <li><strong>Excluir termos</strong> descarta obras com essas palavras no título ou no resumo. <strong>Mínimo de citações</strong> pula as bases sem dados de citação (BDTD, DOAJ, HAL e Zenodo). "Excluir obras retratadas" vem marcado: a verificação vale para OpenAlex, Crossref e Europe PMC.</li>
