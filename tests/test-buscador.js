@@ -205,12 +205,12 @@ teste("referência ABNT: mais de três autores usa et al.; título em caixa alta
   assert.ok(ref.startsWith("VALIM, Patrícia et al. Negacionismo: história, historiografia e perspectivas de pesquisa. Revista Brasileira de História, v. 42, n. 87, p. 13-36, 2021."));
 });
 teste("referência ABNT sem autor começa pela primeira palavra do título em maiúsculas", () => {
-  const ref = B.referenciaAbnt({ titulo: "Anais do congresso.", autores: [], fonte: "", ano: 2020, tipo: "Livro", doi: "", url: "https://exemplo.org/x", volume: "", numero: "", paginas: "" });
-  assert.equal(ref, "ANAIS do congresso. 2020. Disponível em: https://exemplo.org/x.");
+  const ref = B.referenciaAbnt({ titulo: "Anais do congresso.", autores: [], fonte: "", ano: 2020, tipo: "Livro", doi: "", url: "https://exemplo.org/x", volume: "", numero: "", paginas: "" }, new Date(2026, 11, 21));
+  assert.equal(ref, "ANAIS do congresso. [S. l.]: [s. n.], 2020. Disponível em: https://exemplo.org/x. Acesso em: 21 dez. 2026.");
 });
 teste("referência ABNT de livro não leva volume/páginas", () => {
   const ref = B.referenciaAbnt({ titulo: "A estrutura das revoluções científicas", autores: [{ nome: "Thomas Kuhn" }], fonte: "Perspectiva", ano: 1962, tipo: "Livro", doi: "", url: "", volume: "1", numero: "2", paginas: "10" });
-  assert.equal(ref, "KUHN, Thomas. A estrutura das revoluções científicas. Perspectiva, 1962.");
+  assert.equal(ref, "KUHN, Thomas. A estrutura das revoluções científicas. [S. l.]: Perspectiva, 1962.");
 });
 
 // ---------- outras bases ----------
