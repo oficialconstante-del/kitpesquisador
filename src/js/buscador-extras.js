@@ -219,6 +219,8 @@ document.addEventListener("DOMContentLoaded", function () {
   $("limpar-filtros").addEventListener("click", limparFiltros);
   for (const tipo of ["input", "change"]) form.addEventListener(tipo, () => { atualizarContadores(); });
   form.addEventListener("submit", () => { $("limpar-aviso").textContent = ""; });
+  // Ao iniciar a busca, recolhe o painel "Bases de dados" para os resultados ficarem à vista.
+  form.addEventListener("submit", () => alternar($("ac-bases-b"), false));
   // Voltar/avançar do navegador: o buscador.js preenche o formulário antes; aqui só atualizamos os resumos.
   window.addEventListener("popstate", () => { abrirAtivos(); atualizarPerfis(); atualizarCompatibilidade(); atualizarContadores(); });
 
