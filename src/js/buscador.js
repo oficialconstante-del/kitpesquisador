@@ -1563,11 +1563,9 @@ if (typeof document !== "undefined") {
       aside.appendChild(el("h4", "", "Métricas da obra"));
       const dl = el("dl");
       const linhas = [
-        ["Citações", m.semDado ? "—" : nf.format(m.citacoes)],
         ["Citações por ano", m.semDado || m.citPorAno === null ? "—" : nfM.format(m.citPorAno)],
         ["Citações por autor", m.semDado ? "—" : nfM.format(m.citPorAutor)],
         ["Autores", nf.format(r.autores.length)],
-        ["Ano", m.anoMin ? String(m.anoMin) : "—"],
         ["Anos desde a publicação (inclusive)", m.anosCitacao ? nf.format(m.anosCitacao) : "—"],
       ];
       if (r.hAutor != null) linhas.push(["Índice h do 1º autor", nf.format(r.hAutor)]);
@@ -2095,6 +2093,7 @@ if (typeof document !== "undefined") {
           : `${nf.format(totalReal)} ${totalReal === 1 ? "resultado" : "resultados"} no ${NOMES_FONTE[f1]}.`;
         // O que muda o sentido do resultado fica à vista; o resto vai para "Ver observações".
         if (ignorados.length) msg += ` Filtros ignorados nesta fonte: ${ignorados.join(", ")}.`;
+        if (f1 === "crossref") msg += notaCrossref(p);
         const obs = [];
         if (!p.doi) obs.push(`Carregados ${nf.format(ini)}–${nf.format(ini + resultados.length + ((removidos && Object.values(removidos).reduce((a, b) => a + b, 0)) || 0) - 1)}.`);
         if (totalReal > total) obs.push(`O ${NOMES_FONTE[f1]} só permite navegar pelos ${nf.format(maxRegistros(f1))} primeiros; refine a busca para ver outros.`);
@@ -2299,6 +2298,7 @@ if (typeof document !== "undefined") {
       }
       const contagens = ok.map((o) => `${NOMES_FONTE[o.fonte]} (${nf.format(o.totalReal)})`);
       let msg = `${nf.format(mescla.length)} ${mescla.length === 1 ? "obra" : "obras"}, sem repetições, de ${juntarNomes(contagens)}.`;
+      if (ok.some((o) => o.fonte === "crossref")) msg += notaCrossref(p);
       const ign = (p.doi ? [] : ok.map((o) => o.fonte))
         .map((f) => { const x = filtrosIgnorados({ ...p, fonte: f }); return x.length ? `no ${NOMES_FONTE[f]}, ${x.join(", ")}` : ""; })
         .filter(Boolean);
@@ -2319,9 +2319,21 @@ if (typeof document !== "undefined") {
       requestAnimationFrame(() => $("ancora-resultados").scrollIntoView({ behavior: suave ? "smooth" : "auto", block: "start" }));
     }
 
+    // A busca carrega ao menos o que o menu "Resultados por página" mostra (a escolha fica salva entre visitas).
+    function respeitarQuantidade(p) {
+      const quer = selPorPag.value === "todos" ? N_OPCOES[N_OPCOES.length - 1] : porPagina();
+      if (p.doi || !temBusca(p) || p.n >= quer) return p;
+      const n = N_OPCOES.find((x) => x >= quer) || N_OPCOES[N_OPCOES.length - 1];
+      campos.n.value = String(n);
+      return { ...p, n, pag: 1 };
+    }
+
+    // O Crossref conta registros com qualquer um dos termos e não trata aspas como frase.
+    const notaCrossref = (p) => (!p.doi && /\S\s+\S/.test(p.q) ? " O total do Crossref inclui registros com só parte dos termos, mesmo entre aspas; filtrar por período ajuda a restringir." : "");
+
     form.addEventListener("submit", (ev) => {
       ev.preventDefault();
-      const p = lerFormulario();
+      const p = respeitarQuantidade(lerFormulario());
       history.pushState(null, "", paraUrl(p) || location.pathname);
       executar(p);
       atualizarOutrasBases();
@@ -2341,8 +2353,9 @@ if (typeof document !== "undefined") {
       atualizarOutrasBases();
     });
 
-    const inicial = lerDaUrl(location.search);
+    let inicial = lerDaUrl(location.search);
     escreverFormulario(inicial);
+    inicial = respeitarQuantidade(inicial);
     atualizarCamposDependentes();
     atualizarSeloFiltros();
     atualizarOutrasBases();
