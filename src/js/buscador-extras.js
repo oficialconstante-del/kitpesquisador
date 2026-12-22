@@ -6,7 +6,7 @@ document.addEventListener("DOMContentLoaded", function () {
   if (!form || typeof normalizarParametros !== "function") return;
   const $ = (id) => document.getElementById(id);
   const HIST = "kp_historico_buscas";
-  const todasFontes = () => Array.from(form.querySelectorAll("#fontes input"));
+  const todasFontes = () => Array.from(form.querySelectorAll("#fontes input")).filter((i) => i.value !== "scopus" || ($("chave-scopus") || {}).value);
   const marcadas = () => todasFontes().filter((i) => i.checked).map((i) => i.value);
   const ler = (k, padrao) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? padrao : v; } catch (e) { return padrao; } };
   const gravar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* sem armazenamento */ } };
