@@ -49,13 +49,18 @@ scripts:
 
     <div class="acordeoes acordeao-bases">
       <section class="acordeao">
-        <h3><button type="button" class="acordeao-botao" id="ac-bases-b" aria-expanded="false" aria-controls="ac-bases">Bases de dados (25) <span class="selo" id="ac-bases-n"></span></button></h3>
+        <h3><button type="button" class="acordeao-botao" id="ac-bases-b" aria-expanded="false" aria-controls="ac-bases">Bases de dados (26) <span class="selo" id="ac-bases-n"></span></button></h3>
         <div class="acordeao-painel" id="ac-bases" role="region" aria-labelledby="ac-bases-b" hidden>
           <fieldset class="fontes">
             <legend>Fontes dos resultados <span class="dica-fonte">(marque uma ou mais)</span></legend>
             <div id="fontes" class="grupos-fontes"></div>
             <button type="button" id="marcar-todas" class="botao botao-secundario botao-pequeno marcar-todas">Marcar todos</button>
           </fieldset>
+          <div id="campo-scopus" class="campo-scopus" hidden>
+            <label for="chave-scopus">Sua chave de API do Scopus</label>
+            <input id="chave-scopus" type="password" autocomplete="off" placeholder="Cole aqui a sua chave da Elsevier">
+            <p class="dica-fonte">Peça a sua em <a href="https://dev.elsevier.com/" target="_blank" rel="noopener noreferrer">dev.elsevier.com</a>. Ela fica salva só neste navegador e é enviada apenas à Elsevier. O acesso depende da sua assinatura institucional.</p>
+          </div>
           <p id="nota-fonte" class="aviso" hidden></p>
         </div>
       </section>
