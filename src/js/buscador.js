@@ -1264,6 +1264,15 @@ if (typeof document !== "undefined") {
     });
 
     try { chaveScopusInput.value = localStorage.getItem(CHAVE_SCOPUS_LS) || ""; } catch (e) { /* sem armazenamento */ }
+    // Só avisa: não impede a busca, caso a Elsevier mude o formato das chaves.
+    const conferirChaveScopus = () => {
+      const v = chaveScopusInput.value.trim();
+      const estranha = v !== "" && !/^[0-9a-f]{32}$/i.test(v);
+      $("aviso-chave-scopus").hidden = !estranha;
+      chaveScopusInput.setAttribute("aria-invalid", String(estranha));
+    };
+    conferirChaveScopus();
+    chaveScopusInput.addEventListener("input", conferirChaveScopus);
     chaveScopusInput.addEventListener("change", () => {
       try {
         const v = chaveScopusInput.value.trim();
@@ -2276,6 +2285,8 @@ if (typeof document !== "undefined") {
         if (e.semChave) return "Para consultar o Scopus, cole a sua chave de API da Elsevier no campo abaixo das bases de dados.";
         if (e.status === 401 || e.status === 403) return `O Scopus recusou a chave (código ${e.status}). Confira a chave; o acesso pode exigir a rede de uma instituição assinante.`;
         if (e.status === 429) return "A cota da sua chave do Scopus se esgotou. Tente mais tarde.";
+        if (e.status) return `O Scopus respondeu com erro (código ${e.status}). Confira se a chave está correta ou tente mais tarde.`;
+        return "Não foi possível ler a resposta do Scopus. Confira se a chave está correta e se foi criada em dev.elsevier.com para o site https://kitpesquisador.com.br. Também pode ser falha de conexão.";
       }
       if (fonte === "semantic" && (e.status === 429 || !e.status)) {
         return "O Semantic Scholar recusou a consulta agora: o limite gratuito é dividido entre todos os usuários da internet e estava esgotado (ou a conexão falhou). Espere alguns segundos e busque de novo, ou use outra fonte.";
