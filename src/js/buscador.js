@@ -1691,7 +1691,7 @@ if (typeof document !== "undefined") {
     const selPorPag = $("por-pagina"), barraRes = $("barra-resultados");
     const navLocal = $("paginacao-local"), faixaExibida = $("faixa-exibida"), notaOrdem = $("ordem-nota");
     const LS_POR_PAG = "kp_por_pagina";
-    try { const v = localStorage.getItem(LS_POR_PAG); if (v && selPorPag.querySelector(`option[value="${v}"]`)) selPorPag.value = v; } catch (e) { /* ok */ }
+    try { const v = localStorage.getItem(LS_POR_PAG); /* Quantidades maiores não voltam sozinhas: a busca nova carrega só 25 por base, e o menu não pode prometer mais. */ if (v && Number(v) <= POR_PAGINA && selPorPag.querySelector(`option[value="${v}"]`)) selPorPag.value = v; } catch (e) { /* ok */ }
     // Classificação por botões: a ordem dos cliques é a prioridade; sem seleção vale a relevância (ordem das bases).
     const chipsOrdem = Array.from($("criterios").parentNode.querySelectorAll("[data-ordem]"));
     const NOMES_ORDEM = Object.fromEntries(chipsOrdem.map((c) => [c.dataset.ordem, c.textContent.trim()]));
@@ -2051,6 +2051,7 @@ if (typeof document !== "undefined") {
     async function executar(p) {
       if (controle) controle.abort();
       lista.textContent = "";
+      incompletas.clear();
       paginacao.textContent = "";
       paginaAtual = [];
       carregados = [];
@@ -2094,6 +2095,7 @@ if (typeof document !== "undefined") {
         // O que muda o sentido do resultado fica à vista; o resto vai para "Ver observações".
         if (ignorados.length) msg += ` Filtros ignorados nesta fonte: ${ignorados.join(", ")}.`;
         if (f1 === "crossref") msg += notaCrossref(p);
+        msg += notaIncompletas();
         const obs = [];
         if (!p.doi) obs.push(`Carregados ${nf.format(ini)}–${nf.format(ini + resultados.length + ((removidos && Object.values(removidos).reduce((a, b) => a + b, 0)) || 0) - 1)}.`);
         if (totalReal > total) obs.push(`O ${NOMES_FONTE[f1]} só permite navegar pelos ${nf.format(maxRegistros(f1))} primeiros; refine a busca para ver outros.`);
@@ -2120,6 +2122,10 @@ if (typeof document !== "undefined") {
 
     // Consulta uma fonte e devolve { total (paginável), totalReal, resultados }. Com `n` acima de 25,
     // carrega várias páginas da fonte e junta os resultados.
+    // Bases em que alguma página falhou na busca atual (quase sempre por excesso de pedidos).
+    const incompletas = new Set();
+    const notaIncompletas = () => (incompletas.size ? ` Atenção: o carregamento veio incompleto em ${juntarNomes([...incompletas].map((f) => NOMES_FONTE[f]))}, que não entregou todas as páginas pedidas. Peça menos resultados ou tente mais tarde.` : "");
+
     async function consultar(fonte, p, ctl, hoje, chave, silencioso) {
       if (p.doi) return consultarDoi(fonte, p, ctl, chave);
       return posFiltrar(await consultarVarias(fonte, p, ctl, hoje, chave, silencioso), p, fonte);
@@ -2170,13 +2176,14 @@ if (typeof document !== "undefined") {
       if (fonte === "semantic") {
         // O limite compartilhado do Semantic Scholar pede uma página por vez; se falhar, fica com o que veio.
         for (const n of numeros) {
-          try { extras.push(await consultarPagina(fonte, { ...base, pag: n }, ctl, hoje, chave, true)); progFeito(pid); } catch (e) { if (ctl.signal.aborted) throw e; break; }
+          try { extras.push(await consultarPagina(fonte, { ...base, pag: n }, ctl, hoje, chave, true)); progFeito(pid); } catch (e) { if (ctl.signal.aborted) throw e; incompletas.add(fonte); break; }
         }
       } else {
         // Até 4 páginas por vez, para não estourar o limite de requisições das bases em buscas grandes.
         const rs = await emParalelo(numeros, 4, (n) => consultarPagina(fonte, { ...base, pag: n }, ctl, hoje, chave, true).finally(() => progFeito(pid)));
         if (ctl.signal.aborted) throw new DOMException("abortado", "AbortError");
         extras = rs.filter((x) => x.status === "fulfilled").map((x) => x.value);
+        if (extras.length < rs.length) incompletas.add(fonte);
       }
       return { ...primeira, resultados: primeira.resultados.concat(...extras.map((x) => x.resultados)) };
     }
@@ -2299,6 +2306,7 @@ if (typeof document !== "undefined") {
       const contagens = ok.map((o) => `${NOMES_FONTE[o.fonte]} (${nf.format(o.totalReal)})`);
       let msg = `${nf.format(mescla.length)} ${mescla.length === 1 ? "obra" : "obras"}, sem repetições, de ${juntarNomes(contagens)}.`;
       if (ok.some((o) => o.fonte === "crossref")) msg += notaCrossref(p);
+      msg += notaIncompletas();
       const ign = (p.doi ? [] : ok.map((o) => o.fonte))
         .map((f) => { const x = filtrosIgnorados({ ...p, fonte: f }); return x.length ? `no ${NOMES_FONTE[f]}, ${x.join(", ")}` : ""; })
         .filter(Boolean);
@@ -2319,21 +2327,12 @@ if (typeof document !== "undefined") {
       requestAnimationFrame(() => $("ancora-resultados").scrollIntoView({ behavior: suave ? "smooth" : "auto", block: "start" }));
     }
 
-    // A busca carrega ao menos o que o menu "Resultados por página" mostra (a escolha fica salva entre visitas).
-    function respeitarQuantidade(p) {
-      const quer = selPorPag.value === "todos" ? N_OPCOES[N_OPCOES.length - 1] : porPagina();
-      if (p.doi || !temBusca(p) || p.n >= quer) return p;
-      const n = N_OPCOES.find((x) => x >= quer) || N_OPCOES[N_OPCOES.length - 1];
-      campos.n.value = String(n);
-      return { ...p, n, pag: 1 };
-    }
-
     // O Crossref conta registros com qualquer um dos termos e não trata aspas como frase.
     const notaCrossref = (p) => (!p.doi && /\S\s+\S/.test(p.q) ? " O total do Crossref inclui registros com só parte dos termos, mesmo entre aspas; filtrar por período ajuda a restringir." : "");
 
     form.addEventListener("submit", (ev) => {
       ev.preventDefault();
-      const p = respeitarQuantidade(lerFormulario());
+      const p = lerFormulario();
       history.pushState(null, "", paraUrl(p) || location.pathname);
       executar(p);
       atualizarOutrasBases();
@@ -2353,9 +2352,8 @@ if (typeof document !== "undefined") {
       atualizarOutrasBases();
     });
 
-    let inicial = lerDaUrl(location.search);
+    const inicial = lerDaUrl(location.search);
     escreverFormulario(inicial);
-    inicial = respeitarQuantidade(inicial);
     atualizarCamposDependentes();
     atualizarSeloFiltros();
     atualizarOutrasBases();
