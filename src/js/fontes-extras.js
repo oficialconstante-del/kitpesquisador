@@ -881,9 +881,391 @@
     },
   };
 
+  /* ---------- recortes do DataCite (arXiv e Figshare, pelo prefixo do DOI) ---------- */
+
+  function recorteDataCite(valor, rotulo, dica, prefixo, tipoFixo) {
+    return {
+      ...datacite,
+      valor,
+      rotulo,
+      dica,
+      ignorados: (p) => datacite.ignorados(p),
+      url(p, base) {
+        if (p.tipo && tipoFixo && p.tipo !== tipoFixo) return null;
+        const u = datacite.url(tipoFixo ? { ...p, tipo: "" } : p, base);
+        return u ? `${u}&prefix=${prefixo}` : null;
+      },
+      normalizar(it) {
+        const r = datacite.normalizar(it);
+        return tipoFixo === "preprint" ? { ...r, tipo: "Preprint", aberto: true, urlAberta: r.urlPagina || r.url } : r;
+      },
+    };
+  }
+  const arxiv = recorteDataCite("arxiv", "arXiv", "preprints de exatas e computação", "10.48550", "preprint");
+  const figshare = recorteDataCite("figshare", "Figshare", "dados e outros materiais", "10.6084", "");
+
+  /* ---------- INSPIRE-HEP (física de altas energias) ---------- */
+
+  const inspire = {
+    valor: "inspire",
+    rotulo: "INSPIRE-HEP",
+    dica: "física de altas energias",
+    max: 10000,
+    suporte: ["ord"],
+    ignorados(p) {
+      const l = [];
+      if (p.idioma) l.push("idioma");
+      if (p.area) l.push("área");
+      if (p.oa) l.push("acesso aberto");
+      if (p.br) l.push("instituição no Brasil");
+      if (p.tipo) l.push("tipo");
+      if (p.lic) l.push("licença");
+      if (p.ord === "antigos") l.push("ordenação");
+      return l.concat(semCampo(p, ["aut", "tit"]));
+    },
+    url(p, base) {
+      const cl = composto(p, { aut: (v) => `a ${frase(v)}`, tit: (v) => `t ${frase(v)}` });
+      if (p.de) cl.push(`de >= ${p.de}`);
+      if (p.ate) cl.push(`de <= ${p.ate}`);
+      const partes = [`q=${enc(cl.join(" and "))}`, `size=${POR_PAGINA}`, `page=${p.pag}`];
+      const ordem = { citacoes: "mostcited", recentes: "mostrecent" }[p.ord];
+      if (ordem) partes.push(`sort=${ordem}`);
+      return `${base.replace(/\/$/, "")}/api/literature?${partes.join("&")}`;
+    },
+    extrair(d) {
+      const h = (d && d.hits) || {};
+      return { total: h.total || 0, itens: h.hits || [] };
+    },
+    normalizar(it) {
+      const m = it.metadata || {};
+      const pub = (m.publication_info || [])[0] || {};
+      const doi = doiLimpo(((m.dois || [])[0] || {}).value);
+      const ax = ((m.arxiv_eprints || [])[0] || {}).value;
+      const pagina = m.control_number ? `https://inspirehep.net/literature/${m.control_number}` : "";
+      return {
+        id: m.control_number ? `inspire-${m.control_number}` : doi,
+        titulo: semHtml(((m.titles || [])[0] || {}).title) || "(sem título)",
+        autores: (m.authors || []).map((a) => autorVirgula(a && a.full_name)).filter(Boolean),
+        fonte: pub.journal_title || "",
+        ano: ano(pub.year) || ano(m.earliest_date),
+        tipo: (m.document_type || []).includes("article") ? "Artigo" : "",
+        idioma: "",
+        doi,
+        url: doi ? `https://doi.org/${doi}` : pagina,
+        urlPagina: pagina,
+        urlAberta: ax ? `https://arxiv.org/abs/${ax}` : "",
+        pdf: ax ? `https://arxiv.org/pdf/${ax}` : "",
+        aberto: !!ax,
+        citacoes: m.citation_count || 0,
+        resumo: semHtml(((m.abstracts || [])[0] || {}).value),
+        volume: pub.journal_volume || "",
+        numero: pub.journal_issue || "",
+        paginas: pub.page_start ? `${pub.page_start}${pub.page_end ? "-" + pub.page_end : ""}` : "",
+      };
+    },
+  };
+
+  /* ---------- PubMed (duas consultas: os códigos e depois os dados) ---------- */
+
+  const IDIOMA_PUBMED = { pt: "portuguese", en: "english", es: "spanish", fr: "french", de: "german", it: "italian" };
+  const pubmed = {
+    valor: "pubmed",
+    rotulo: "PubMed",
+    dica: "biomedicina e saúde",
+    max: 100, // o serviço limita o número de pedidos por segundo
+    suporte: ["idioma", "oa", "ord"],
+    ignorados(p) {
+      const l = [];
+      if (p.area) l.push("área");
+      if (p.br) l.push("instituição no Brasil");
+      if (p.tipo && p.tipo !== "artigo" && p.tipo !== "revisao") l.push("tipo");
+      if (p.lic) l.push("licença");
+      if (p.ord === "citacoes" || p.ord === "antigos") l.push("ordenação");
+      return l.concat(semCampo(p, ["aut", "tit", "pub", "issn"]));
+    },
+    url(p, base) {
+      if (p.tipo && p.tipo !== "artigo" && p.tipo !== "revisao") return null;
+      const cl = composto(p, {
+        aut: (v) => `${frase(v)}[Author]`,
+        tit: (v) => palavras(v).map((w) => `${w}[Title]`).join(" AND "),
+        pub: (v) => `${frase(v)}[Journal]`,
+        issn: (v) => `${limpo(v)}[ISSN]`,
+      });
+      if (p.idioma && IDIOMA_PUBMED[p.idioma]) cl.push(`${IDIOMA_PUBMED[p.idioma]}[lang]`);
+      if (p.oa) cl.push("free full text[filter]");
+      if (p.tipo === "revisao") cl.push("review[pt]");
+      const partes = ["db=pubmed", "retmode=json", `term=${enc(cl.join(" AND "))}`, `retmax=${POR_PAGINA}`, `retstart=${(p.pag - 1) * POR_PAGINA}`,
+        `sort=${p.ord === "recentes" ? "pub_date" : "relevance"}`];
+      if (p.de || p.ate) partes.push("datetype=pdat", `mindate=${p.de || 1000}`, `maxdate=${p.ate || 3000}`);
+      return `${base.replace(/\/$/, "")}/entrez/eutils/esearch.fcgi?${partes.join("&")}`;
+    },
+    async buscar(url, signal) {
+      const pedir = async (u) => {
+        const r = await fetch(u, { signal });
+        if (!r.ok) { const e = new Error("http"); e.status = r.status; throw e; }
+        return r.json();
+      };
+      const lista = ((await pedir(url)) || {}).esearchresult || {};
+      const ids = lista.idlist || [];
+      if (!ids.length) return { total: Number(lista.count) || 0, registros: [] };
+      const d = await pedir(`${url.split("esearch.fcgi")[0]}esummary.fcgi?db=pubmed&retmode=json&id=${ids.join(",")}`);
+      return { total: Number(lista.count) || 0, registros: ids.map((i) => d.result && d.result[i]).filter(Boolean) };
+    },
+    extrair(d) {
+      return { total: (d && d.total) || 0, itens: (d && d.registros) || [] };
+    },
+    normalizar(it) {
+      const ids = it.articleids || [];
+      const doi = doiLimpo((ids.find((x) => x.idtype === "doi") || {}).value);
+      const pmc = (ids.find((x) => x.idtype === "pmc") || {}).value;
+      const pagina = it.uid ? `https://pubmed.ncbi.nlm.nih.gov/${it.uid}/` : "";
+      return {
+        id: it.uid ? `pmid-${it.uid}` : doi,
+        titulo: semHtml(it.title).replace(/\.$/, "") || "(sem título)",
+        // O PubMed informa "Sobrenome Iniciais".
+        autores: (it.authors || []).map((a) => {
+          const m = /^(.*)\s([A-Z]{1,4})$/.exec(a.name || "");
+          return m ? { nome: `${m[2]} ${m[1]}`, dado: m[2], sobrenome: m[1] } : a.name ? { nome: a.name, entidade: true } : null;
+        }).filter(Boolean),
+        fonte: it.fulljournalname || it.source || "",
+        ano: ano(it.pubdate),
+        tipo: "Artigo",
+        idioma: (it.lang || [])[0] || "",
+        doi,
+        url: doi ? `https://doi.org/${doi}` : pagina,
+        urlPagina: pagina,
+        urlAberta: pmc ? `https://pmc.ncbi.nlm.nih.gov/articles/${pmc}/` : "",
+        pdf: "",
+        aberto: !!pmc,
+        citacoes: 0,
+        resumo: "",
+        volume: it.volume || "",
+        numero: it.issue || "",
+        paginas: it.pages || "",
+      };
+    },
+  };
+
+  /* ---------- PLOS (periódicos de acesso aberto da Public Library of Science) ---------- */
+
+  const plos = {
+    valor: "plos",
+    rotulo: "PLOS",
+    dica: "periódicos abertos de ciências",
+    max: 1000,
+    suporte: ["oa", "ord"],
+    ignorados(p) {
+      const l = [];
+      if (p.idioma) l.push("idioma");
+      if (p.area) l.push("área");
+      if (p.br) l.push("instituição no Brasil");
+      if (p.lic) l.push("licença");
+      if (p.ord === "citacoes") l.push("ordenação");
+      return l.concat(semCampo(p, ["aut", "tit", "pub"]));
+    },
+    url(p, base) {
+      if (p.tipo && p.tipo !== "artigo") return null;
+      const cl = composto(p, { aut: (v) => `author:${frase(v)}`, tit: (v) => `title:${palavrasE(v)}`, pub: (v) => `journal:${frase(v)}` });
+      const partes = [`q=${enc(cl.join(" AND "))}`, "wt=json", `rows=${POR_PAGINA}`, `start=${(p.pag - 1) * POR_PAGINA}`, "fq=doc_type:full",
+        "fl=id,title_display,author_display,journal,publication_date,abstract,volume,issue"];
+      if (p.de || p.ate) partes.push(`fq=${enc(`publication_date:${faixa(p, "*", (a, lado) => (lado === "de" ? `${a}-01-01T00:00:00Z` : `${a}-12-31T23:59:59Z`))}`)}`);
+      const ordem = { recentes: "publication_date desc", antigos: "publication_date asc" }[p.ord];
+      if (ordem) partes.push(`sort=${enc(ordem)}`);
+      return `${base.replace(/\/$/, "")}/search?${partes.join("&")}`;
+    },
+    extrair(d) {
+      const r = (d && d.response) || {};
+      return { total: r.numFound || 0, itens: r.docs || [] };
+    },
+    normalizar(it) {
+      const doi = doiLimpo(it.id);
+      const url = doi ? `https://doi.org/${doi}` : "";
+      return {
+        id: it.id,
+        titulo: semHtml(it.title_display) || "(sem título)",
+        autores: (it.author_display || []).map((n) => ({ nome: String(n).trim() })).filter((a) => a.nome),
+        fonte: it.journal || "",
+        ano: ano(it.publication_date),
+        tipo: "Artigo",
+        idioma: "en",
+        doi,
+        url,
+        urlPagina: url,
+        urlAberta: url,
+        pdf: "",
+        aberto: true,
+        citacoes: 0,
+        resumo: semHtml(primeiro(it.abstract)),
+        volume: it.volume || "",
+        numero: it.issue || "",
+        paginas: "",
+      };
+    },
+  };
+
+  /* ---------- ERIC (educação) ---------- */
+
+  const eric = {
+    valor: "eric",
+    rotulo: "ERIC",
+    dica: "pesquisa em educação",
+    max: 1000,
+    suporte: [],
+    ignorados(p) {
+      const l = [];
+      if (p.idioma) l.push("idioma");
+      if (p.area) l.push("área");
+      if (p.oa) l.push("acesso aberto");
+      if (p.br) l.push("instituição no Brasil");
+      if (p.tipo) l.push("tipo");
+      if (p.lic) l.push("licença");
+      if (p.ord !== "relevancia") l.push("ordenação");
+      return l.concat(semCampo(p, ["aut", "tit", "pub"]));
+    },
+    url(p, base) {
+      const cl = composto(p, { aut: (v) => `author:${frase(v)}`, tit: (v) => `title:${palavrasE(v)}`, pub: (v) => `source:${frase(v)}` });
+      if (p.de || p.ate) cl.push(`publicationdateyear:[${p.de || 1000} TO ${p.ate || 2100}]`);
+      const campos = "id,title,author,source,publicationdateyear,description,publicationtype,language,url,peerreviewed,e_fulltextauth";
+      return `${base.replace(/\/$/, "")}/eric/?search=${enc(cl.join(" AND "))}&format=json&rows=${POR_PAGINA}&start=${(p.pag - 1) * POR_PAGINA}&fields=${campos}`;
+    },
+    extrair(d) {
+      const r = (d && d.response) || {};
+      return { total: r.numFound || 0, itens: r.docs || [] };
+    },
+    normalizar(it) {
+      const pagina = it.id ? `https://eric.ed.gov/?id=${enc(it.id)}` : "";
+      const pdf = it.id && Number(it.e_fulltextauth) === 1 ? `https://files.eric.ed.gov/fulltext/${enc(it.id)}.pdf` : "";
+      return {
+        id: it.id,
+        titulo: semHtml(it.title) || "(sem título)",
+        autores: autores(it.author),
+        fonte: it.source || "",
+        ano: ano(it.publicationdateyear),
+        tipo: (it.publicationtype || []).some((t) => /journal/i.test(t)) ? "Artigo" : "",
+        idioma: (it.language || [])[0] === "English" ? "en" : "",
+        doi: "",
+        url: seguro(it.url) || pagina,
+        urlPagina: pagina,
+        urlAberta: pdf,
+        pdf,
+        aberto: !!pdf,
+        citacoes: 0,
+        resumo: semHtml(it.description),
+      };
+    },
+  };
+
+  /* ---------- CiNii Research (produção japonesa e internacional) ---------- */
+
+  const cinii = {
+    valor: "cinii",
+    rotulo: "CiNii",
+    dica: "produção japonesa, todas as áreas",
+    max: 1000,
+    suporte: [],
+    ignorados(p) {
+      const l = [];
+      if (p.idioma) l.push("idioma");
+      if (p.area) l.push("área");
+      if (p.oa) l.push("acesso aberto");
+      if (p.br) l.push("instituição no Brasil");
+      if (p.tipo) l.push("tipo");
+      if (p.lic) l.push("licença");
+      if (p.ord !== "relevancia") l.push("ordenação");
+      return l.concat(semCampo(p, []));
+    },
+    url(p, base) {
+      if (!p.q) return null;
+      const partes = [`q=${enc(p.q)}`, "format=json", `count=${POR_PAGINA}`, `start=${(p.pag - 1) * POR_PAGINA + 1}`];
+      if (p.de) partes.push(`from=${p.de}`);
+      if (p.ate) partes.push(`until=${p.ate}`);
+      return `${base.replace(/\/$/, "")}/opensearch/all?${partes.join("&")}`;
+    },
+    extrair(d) {
+      return { total: Number(d && d["opensearch:totalResults"]) || 0, itens: (d && d.items) || [] };
+    },
+    normalizar(it) {
+      const pagina = seguro((it.link && it.link["@id"]) || it["@id"]);
+      const d = [].concat(it["dc:identifier"] || []).find((x) => x && x["@type"] === "cir:DOI");
+      const doi = doiLimpo(d && d["@value"]);
+      const ini = it["prism:startingPage"], fim = it["prism:endingPage"];
+      return {
+        id: it["@id"] || doi,
+        titulo: semHtml(it.title) || "(sem título)",
+        autores: [].concat(it["dc:creator"] || []).map((n) => autorVirgula(n)).filter(Boolean),
+        fonte: it["prism:publicationName"] || it["dc:publisher"] || "",
+        ano: ano(it["prism:publicationDate"] || it["dc:date"]),
+        tipo: it["dc:type"] === "Article" ? "Artigo" : it["dc:type"] === "Book" ? "Livro" : "",
+        idioma: "",
+        doi,
+        url: doi ? `https://doi.org/${doi}` : pagina,
+        urlPagina: pagina,
+        urlAberta: "",
+        pdf: "",
+        aberto: false,
+        citacoes: 0,
+        resumo: semHtml(it.description),
+        volume: it["prism:volume"] || "",
+        numero: it["prism:number"] || "",
+        paginas: ini ? `${ini}${fim ? "-" + fim : ""}` : "",
+      };
+    },
+  };
+
+  /* ---------- Wikisource em português (textos integrais: fontes primárias) ---------- */
+
+  const wikisource = {
+    valor: "wikisource",
+    rotulo: "Wikisource",
+    dica: "textos integrais em português",
+    max: 500,
+    suporte: [],
+    ignorados(p) {
+      const l = [];
+      if (p.de || p.ate) l.push("ano");
+      if (p.idioma && p.idioma !== "pt") l.push("idioma");
+      if (p.area) l.push("área");
+      if (p.br) l.push("instituição no Brasil");
+      if (p.tipo) l.push("tipo");
+      if (p.lic) l.push("licença");
+      if (p.ord !== "relevancia") l.push("ordenação");
+      return l.concat(semCampo(p, ["tit"]));
+    },
+    url(p, base) {
+      const cl = [p.q, p.tit ? `intitle:${frase(p.tit)}` : ""].filter(Boolean);
+      if (!cl.length) return null;
+      return `${base.replace(/\/$/, "")}/w/api.php?action=query&list=search&format=json&origin=*&srsearch=${enc(cl.join(" "))}&srlimit=${POR_PAGINA}&sroffset=${(p.pag - 1) * POR_PAGINA}`;
+    },
+    extrair(d) {
+      const q = (d && d.query) || {};
+      return { total: (q.searchinfo && q.searchinfo.totalhits) || 0, itens: q.search || [] };
+    },
+    normalizar(it) {
+      const url = it.title ? `https://pt.wikisource.org/wiki/${enc(it.title.replace(/ /g, "_"))}` : "";
+      return {
+        id: it.pageid ? `ws-${it.pageid}` : url,
+        titulo: it.title || "(sem título)",
+        autores: [],
+        fonte: "Wikisource",
+        ano: null,
+        tipo: "Texto integral",
+        idioma: "pt",
+        doi: "",
+        url,
+        urlPagina: url,
+        urlAberta: url,
+        pdf: "",
+        aberto: true,
+        citacoes: 0,
+        resumo: semHtml(it.snippet),
+      };
+    },
+  };
+
   /* ---------- conjunto ---------- */
 
-  const FONTES_EXTRAS = [bdtd, doaj, hal, openaire, europepmc, datacite, zenodo, oasisbr, openlibrary, internetarchive];
+  const FONTES_EXTRAS = [bdtd, doaj, hal, openaire, europepmc, datacite, zenodo, oasisbr, openlibrary, internetarchive,
+    arxiv, figshare, inspire, pubmed, plos, eric, cinii, wikisource];
   const POR_VALOR = Object.fromEntries(FONTES_EXTRAS.map((f) => [f.valor, f]));
 
   const api = {
@@ -900,6 +1282,14 @@
       oasisbr: "https://oasisbr.ibict.br",
       openlibrary: "https://openlibrary.org",
       internetarchive: "https://archive.org",
+      arxiv: "https://api.datacite.org",
+      figshare: "https://api.datacite.org",
+      inspire: "https://inspirehep.net",
+      pubmed: "https://eutils.ncbi.nlm.nih.gov",
+      plos: "https://api.plos.org",
+      eric: "https://api.ies.ed.gov",
+      cinii: "https://cir.nii.ac.jp",
+      wikisource: "https://pt.wikisource.org",
     },
     autorVirgula,
     semHtml,
