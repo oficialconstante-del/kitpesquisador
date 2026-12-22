@@ -1607,3 +1607,6 @@ html.est-aberto { overflow: hidden; }
 .ordem-grupo .chip-ordem { display: flex; align-items: center; justify-content: center; gap: 0.35rem; width: 100%; min-height: 2.5rem; text-align: center; }
 @media (max-width: 46rem) { .ordem-grupos { grid-template-columns: 1fr; } .ordem-grupo-rotulo { min-height: 0; } }
 .barra-resultados .ordem-bloco:has(.ordem-avancada[open]) { flex-basis: 100%; }
+
+/* Respiro entre o campo de busca e os cartões (vale nas duas subabas) */
+.cartoes-basicos { margin-top: calc(var(--espaco-3) * 4); }
