@@ -1620,8 +1620,3 @@ html.est-aberto { overflow: hidden; }
 .grupos-links { list-style: none; padding: 0; }
 .grupo-links h3 { margin: var(--espaco-4) 0 var(--espaco-2); padding-bottom: var(--espaco-2); border-bottom: 1px solid var(--cor-primaria); font-family: var(--fonte-interface); font-size: 0.8rem; letter-spacing: 0.05em; text-transform: uppercase; color: var(--cor-texto-suave); }
 .grupo-links .lista-links { margin: 0; }
-
-/* Chave do Scopus, abaixo das bases */
-.campo-scopus { margin-top: var(--espaco-3); }
-.campo-scopus input { max-width: 28rem; }
-.aviso-chave { margin: var(--espaco-1) 0 0; font-size: 0.85rem; color: var(--cor-alerta); }
