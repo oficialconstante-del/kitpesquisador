@@ -1158,6 +1158,7 @@ if (typeof document !== "undefined") {
     const baseExtra = (f) => raiz.dataset[f] || KP.BASES[f];
     const emailUnpaywall = raiz.dataset.email || "";
     const CHAVE_LS = "kp_openalex_key";
+    const CHAVE_SCOPUS_LS = "kp_scopus_key";
 
     const campos = {
       q: $("q"), de: $("de"), ate: $("ate"), tipo: $("tipo"),
@@ -1176,6 +1177,7 @@ if (typeof document !== "undefined") {
     const nota = $("nota-fonte");
     const outras = $("outras-bases");
     const chaveInput = $("chave");
+    const chaveScopusInput = $("chave-scopus");
     const seloFiltros = $("filtros-contagem");
     const blocoOutras = $("bloco-outras");
     const lote = $("lote");
@@ -1205,7 +1207,7 @@ if (typeof document !== "undefined") {
     const caixaFontes = $("fontes");
     // As bases aparecem em pequenos cartões por tipo; base sem grupo cai em "Outras".
     const GRUPOS_FONTES = [
-      ["Multidisciplinares", ["openalex", "crossref", "semantic", "cinii"]],
+      ["Multidisciplinares", ["openalex", "crossref", "semantic", "cinii", "scopus"]],
       ["Brasil e ibero-américa", ["bdtd", "oasisbr", "scielo"]],
       ["Acesso aberto", ["doaj", "hal", "openaire"]],
       ["Repositórios e dados", ["zenodo", "datacite", "figshare"]],
@@ -1261,6 +1263,14 @@ if (typeof document !== "undefined") {
       } catch (e) { /* ignora */ }
     });
 
+    try { chaveScopusInput.value = localStorage.getItem(CHAVE_SCOPUS_LS) || ""; } catch (e) { /* sem armazenamento */ }
+    chaveScopusInput.addEventListener("change", () => {
+      try {
+        const v = chaveScopusInput.value.trim();
+        if (v) localStorage.setItem(CHAVE_SCOPUS_LS, v); else localStorage.removeItem(CHAVE_SCOPUS_LS);
+      } catch (e) { /* ignora */ }
+    });
+
     function lerFormulario() {
       return normalizarParametros({
         q: campos.q.value, fontes: fontesMarcadas(), de: campos.de.value, ate: campos.ate.value,
@@ -1293,6 +1303,7 @@ if (typeof document !== "undefined") {
 
     function atualizarFonte() {
       const fs = fontesMarcadas();
+      $("campo-scopus").hidden = !fs.includes("scopus");
       for (const k of ["idioma", "area", "oa", "br", "campo", "ord"]) {
         // Na busca combinada a ordenação é aplicada ao conjunto, então vale sempre.
         campos[k].disabled = !(fs.some((f) => SUPORTE[f].includes(k)) || (k === "ord" && fs.length > 1));
@@ -1313,6 +1324,7 @@ if (typeof document !== "undefined") {
         pubmed: "PubMed: biomedicina e saúde; até 100 resultados por busca, sem resumo nem número de citações.",
         plos: "PLOS: só os periódicos da Public Library of Science, todos de acesso aberto.",
         eric: "ERIC: pesquisa em educação, sobretudo em inglês; ordem sempre por relevância.",
+        scopus: "Scopus: usa a sua chave da Elsevier; traz só o primeiro autor e, sem assinatura institucional, o acesso é limitado.",
         cinii: "CiNii: catálogo japonês; busca só pelo termo geral e pelo ano.",
         wikisource: "Wikisource: textos integrais em português, úteis como fontes primárias; não informa autor nem ano, e o filtro de ano não se aplica.",
         semantic: "No Semantic Scholar os resultados vêm sempre por relevância, sem filtro de idioma nem de instituição, e a paginação vai até 1.000 resultados. A área usa as categorias dele (nem todas têm equivalente). O limite gratuito é dividido entre todos os usuários da internet: se a busca falhar, espere alguns segundos e tente de novo.",
@@ -2191,6 +2203,11 @@ if (typeof document !== "undefined") {
       // Acervos só de preprints não têm outro tipo de obra.
       if (recorte && recorte.preprint && p.tipo && p.tipo !== "preprint") return { total: 0, totalReal: 0, resultados: [] };
       if (extra) {
+        if (extra.precisaChave) {
+          // A chave fica só neste navegador; não entra nos parâmetros da página nem no histórico.
+          q.chaveScopus = chaveScopusInput.value.trim();
+          if (!q.chaveScopus) { const e = new Error("sem chave"); e.semChave = true; throw e; }
+        }
         const urlE = extra.url(q, baseExtra(fonte));
         if (!urlE) return { total: 0, totalReal: 0, resultados: [] };
         // Se a base demorar demais (o Europe PMC, com filtro de idioma, chega a 15 s), desiste em 20 s.
@@ -2255,6 +2272,11 @@ if (typeof document !== "undefined") {
     }
 
     function mensagemErro(fonte, e) {
+      if (fonte === "scopus") {
+        if (e.semChave) return "Para consultar o Scopus, cole a sua chave de API da Elsevier no campo abaixo das bases de dados.";
+        if (e.status === 401 || e.status === 403) return `O Scopus recusou a chave (código ${e.status}). Confira a chave; o acesso pode exigir a rede de uma instituição assinante.`;
+        if (e.status === 429) return "A cota da sua chave do Scopus se esgotou. Tente mais tarde.";
+      }
       if (fonte === "semantic" && (e.status === 429 || !e.status)) {
         return "O Semantic Scholar recusou a consulta agora: o limite gratuito é dividido entre todos os usuários da internet e estava esgotado (ou a conexão falhou). Espere alguns segundos e busque de novo, ou use outra fonte.";
       }
@@ -2285,7 +2307,7 @@ if (typeof document !== "undefined") {
       }
       const mescla = mesclarResultados(ok.map((o) => ({ fonte: o.fonte, resultados: o.resultados })), p.ord);
       const avisoFalhas = falhas.map((f) =>
-        `O ${NOMES_FONTE[f.fonte]} não respondeu${f.fonte === "semantic" ? " (limite compartilhado; tente de novo em alguns segundos)" : ""}.`
+        f.fonte === "scopus" ? mensagemErro(f.fonte, f.erro) : `O ${NOMES_FONTE[f.fonte]} não respondeu${f.fonte === "semantic" ? " (limite compartilhado; tente de novo em alguns segundos)" : ""}.`
       ).join(" ");
       const notaPlano = descreverPlano(p, plano, somarRemovidos(ok.map((o) => o.removidos)));
       const puladas = plano.modoDoi || plano.puladas.length ? notaPlano : ""; // bases puladas ficam à vista
