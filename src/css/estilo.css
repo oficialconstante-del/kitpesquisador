@@ -1610,3 +1610,8 @@ html.est-aberto { overflow: hidden; }
 
 /* Respiro entre o campo de busca e os cartões (vale nas duas subabas) */
 .cartoes-basicos { margin-top: calc(var(--espaco-3) * 4); }
+
+/* 25 bases em 8 cartões: 4 por linha */
+.grupos-fontes { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 52rem) { .grupos-fontes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 34rem) { .grupos-fontes { grid-template-columns: 1fr; } }
