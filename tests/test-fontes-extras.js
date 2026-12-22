@@ -14,9 +14,10 @@ const url = (v, x) => F(v).url(P(x), K.BASES[v]);
 const dec = (u) => decodeURIComponent(u);
 
 teste("as dez fontes extras estão registradas e aparecem no buscador", () => {
-  assert.deepEqual(K.FONTES_EXTRAS.map((f) => f.valor), ["bdtd", "doaj", "hal", "openaire", "europepmc", "datacite", "zenodo", "oasisbr", "openlibrary", "internetarchive"]);
+  assert.deepEqual(K.FONTES_EXTRAS.map((f) => f.valor), ["bdtd", "doaj", "hal", "openaire", "europepmc", "datacite", "zenodo", "oasisbr", "openlibrary", "internetarchive",
+    "arxiv", "figshare", "inspire", "pubmed", "plos", "eric", "cinii", "wikisource"]);
   for (const f of K.FONTES_EXTRAS) assert.ok(B.NOMES_FONTE[f.valor], f.valor);
-  assert.equal(B.FONTES.length, 13);
+  assert.equal(B.FONTES.length, 25);
   assert.equal(B.maxRegistros("doaj"), 1000);
   assert.equal(B.maxRegistros("zenodo"), 10000);
 });
