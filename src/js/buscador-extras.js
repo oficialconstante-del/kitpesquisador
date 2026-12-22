@@ -7,7 +7,7 @@ document.addEventListener("DOMContentLoaded", function () {
   const $ = (id) => document.getElementById(id);
   const HIST = "kp_historico_buscas";
   const todasFontes = () => Array.from(form.querySelectorAll("#fontes input")).filter((i) => i.value !== "scopus" || ($("chave-scopus") || {}).value);
-  const marcadas = () => todasFontes().filter((i) => i.checked).map((i) => i.value);
+  const marcadas = () => Array.from(form.querySelectorAll("#fontes input:checked")).map((i) => i.value);
   const ler = (k, padrao) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? padrao : v; } catch (e) { return padrao; } };
   const gravar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* sem armazenamento */ } };
   const aviso = (btn, t) => { const r = btn.textContent; btn.textContent = t; setTimeout(() => (btn.textContent = r), 1800); };
@@ -126,7 +126,7 @@ document.addEventListener("DOMContentLoaded", function () {
   function resumoBases() {
     const fs = marcadas();
     const nomes = fs.map((f) => NOMES_FONTE[f]);
-    const lista = fs.length === todasFontes().length ? "todas" : nomes.length > 2 ? `${nomes.slice(0, 2).join(", ")} +${nomes.length - 2}` : nomes.join(", ");
+    const lista = todasFontes().every((i) => i.checked) ? "todas" : nomes.length > 2 ? `${nomes.slice(0, 2).join(", ")} +${nomes.length - 2}` : nomes.join(", ");
     return `${fs.length} marcada${fs.length === 1 ? "" : "s"}: ${lista}`;
   }
   function aplicarFontes(lista) {
