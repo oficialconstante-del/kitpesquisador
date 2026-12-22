@@ -17,11 +17,21 @@ const CAMPOS_S2 =
 // Fontes adicionais (BDTD, DOAJ, HAL, OpenAIRE, Europe PMC, DataCite, Zenodo): ver fontes-extras.js.
 const KP = typeof module !== "undefined" && module.exports ? require("./fontes-extras.js") : window.KPFontes;
 
+// Recortes do Crossref: a mesma API, limitada ao prefixo de DOI de um acervo.
+const RECORTES_CROSSREF = {
+  scielo: { rotulo: "SciELO", dica: "periódicos da SciELO Brasil", prefixo: "10.1590" },
+  openedition: { rotulo: "OpenEdition", dica: "revistas e livros de humanidades", prefixo: "10.4000" },
+  ssrn: { rotulo: "SSRN", dica: "preprints de ciências sociais", prefixo: "10.2139", preprint: true },
+  ieee: { rotulo: "IEEE", dica: "engenharias e computação", prefixo: "10.1109" },
+};
+const ehCrossref = (f) => f === "crossref" || Object.prototype.hasOwnProperty.call(RECORTES_CROSSREF, f);
+
 const FONTES = [
   { valor: "openalex", rotulo: "OpenAlex", dica: "mais filtros" },
   { valor: "crossref", rotulo: "Crossref", dica: "registro de DOIs" },
   { valor: "semantic", rotulo: "Semantic Scholar", dica: "limite compartilhado" },
   ...KP.FONTES_EXTRAS.map((f) => ({ valor: f.valor, rotulo: f.rotulo, dica: f.dica })),
+  ...Object.entries(RECORTES_CROSSREF).map(([valor, f]) => ({ valor, rotulo: f.rotulo, dica: f.dica })),
 ];
 const NOMES_FONTE = Object.fromEntries(FONTES.map((f) => [f.valor, f.rotulo]));
 
@@ -395,11 +405,13 @@ function filtrosIgnoradosCrossref(p) {
 
 function urlCrossref(p, base, hoje) {
   const filtros = [];
+  const recorte = RECORTES_CROSSREF[p.fonte];
+  if (recorte) filtros.push(`prefix:${recorte.prefixo}`);
   if (p.de) filtros.push(`from-pub-date:${p.de}`);
   if (p.ate) filtros.push(`until-pub-date:${p.ate}`);
   else if (p.ord === "recentes" && hoje) filtros.push(`until-pub-date:${hoje}`);
   const tipo = TIPOS_BUSCA.find((t) => t.valor === p.tipo);
-  if (tipo && tipo.crossref) filtros.push(`type:${tipo.crossref}`);
+  if (tipo && tipo.crossref && !(recorte && recorte.preprint)) filtros.push(`type:${tipo.crossref}`);
   if (p.issn) filtros.push(`issn:${p.issn}`);
   if (p.orcid) filtros.push(`orcid:${p.orcid}`);
   if (p.isbn) filtros.push(`isbn:${p.isbn}`);
@@ -444,7 +456,7 @@ function filtrosIgnoradosS2(p) {
 }
 
 function filtrosIgnorados(p) {
-  if (p.fonte === "crossref") return filtrosIgnoradosCrossref(p);
+  if (ehCrossref(p.fonte)) return filtrosIgnoradosCrossref(p);
   if (p.fonte === "semantic") return filtrosIgnoradosS2(p);
   if (KP.POR_VALOR[p.fonte]) return KP.POR_VALOR[p.fonte].ignorados(p);
   return [];
@@ -875,15 +887,15 @@ function adicionarRef(lista, ref) {
 /* ---------- métricas de citação ---------- */
 
 // Bases que não informam citações: as obras vindas só delas contam como 0 nas métricas.
-const SEM_CITACAO = ["bdtd", "doaj", "hal", "zenodo", "oasisbr", "openlibrary", "internetarchive"];
+const SEM_CITACAO = ["bdtd", "doaj", "hal", "zenodo", "oasisbr", "openlibrary", "internetarchive", "pubmed", "plos", "eric", "cinii", "wikisource"];
 
 const somar = (v) => v.reduce((a, b) => a + b, 0);
 
 /* ---------- plano de consulta e filtros no navegador ---------- */
 
 const FONTES_DOI = ["openalex", "crossref", "datacite"]; // resolvem um DOI direto, sem busca
-const SEM_REVISAO = ["zenodo", "datacite"]; // repositórios sem revisão por pares
-const MINCIT_NATIVO = ["openalex", "semantic", "europepmc", "datacite"]; // aplicam o mínimo de citações na própria API
+const SEM_REVISAO = ["zenodo", "datacite", "arxiv", "figshare", "ssrn", "wikisource"]; // repositórios sem revisão por pares
+const MINCIT_NATIVO = ["openalex", "semantic", "europepmc", "datacite", "arxiv", "figshare"]; // aplicam o mínimo de citações na própria API
 const NOMES_BASES = () => NOMES_FONTE;
 
 // Decide quais bases consultar: só as que resolvem DOI (busca por DOI) ou, sem isso, todas as marcadas menos
@@ -956,7 +968,7 @@ function descreverPlano(p, plano, removidos) {
     if (rem.retr) partes.push(`${rem.retr} retratadas`);
     if (rem.rev) partes.push(`${rem.rev} pré-publicações`);
     if (partes.length) frases.push(`Removidas no navegador: ${partes.join(", ")}.`);
-    if (p.retr && plano.fontes.some((f) => !["openalex", "crossref", "europepmc"].includes(f))) {
+    if (p.retr && plano.fontes.some((f) => !(f === "openalex" || f === "europepmc" || ehCrossref(f)))) {
       frases.push("Retratações só são verificadas no OpenAlex, no Crossref e no Europe PMC.");
     }
     if (listaTermos(p.excluir).length && plano.fontes.length) frases.push("Termos excluídos aplicados também no navegador, em título e resumo.");
@@ -1168,12 +1180,14 @@ if (typeof document !== "undefined") {
     const caixaFontes = $("fontes");
     // As bases aparecem em pequenos cartões por tipo; base sem grupo cai em "Outras".
     const GRUPOS_FONTES = [
-      ["Multidisciplinares", ["openalex", "crossref", "semantic"]],
-      ["Brasil", ["bdtd", "oasisbr"]],
+      ["Multidisciplinares", ["openalex", "crossref", "semantic", "cinii"]],
+      ["Brasil e ibero-américa", ["bdtd", "oasisbr", "scielo"]],
       ["Acesso aberto", ["doaj", "hal", "openaire"]],
-      ["Repositórios e dados", ["zenodo", "datacite"]],
-      ["Livros e fontes primárias", ["openlibrary", "internetarchive"]],
-      ["Ciências da saúde", ["europepmc"]],
+      ["Repositórios e dados", ["zenodo", "datacite", "figshare"]],
+      ["Exatas e tecnologia", ["arxiv", "inspire", "ieee"]],
+      ["Ciências da saúde", ["europepmc", "pubmed", "plos"]],
+      ["Humanas e sociais", ["openedition", "ssrn", "eric"]],
+      ["Livros e fontes primárias", ["openlibrary", "internetarchive", "wikisource"]],
     ];
     const agrupadas = GRUPOS_FONTES.flatMap((g) => g[1]);
     GRUPOS_FONTES.push(["Outras", FONTES.map((f) => f.valor).filter((v) => !agrupadas.includes(v))]);
@@ -1250,6 +1264,7 @@ if (typeof document !== "undefined") {
     // Filtros que cada fonte aceita (ano e tipo valem para todas).
     const SUPORTE = { openalex: ["idioma", "area", "oa", "br", "campo", "ord"], crossref: ["ord"], semantic: ["area", "oa"] };
     for (const f of KP.FONTES_EXTRAS) SUPORTE[f.valor] = f.suporte;
+    for (const f of Object.keys(RECORTES_CROSSREF)) SUPORTE[f] = SUPORTE.crossref;
 
     function atualizarFonte() {
       const fs = fontesMarcadas();
@@ -1266,6 +1281,15 @@ if (typeof document !== "undefined") {
         europepmc: "Europe PMC: ciências da vida e saúde (inclui PubMed); só artigos e preprints; sem filtro de área e de instituição.",
         datacite: "DataCite: DOIs de repositórios (teses, livros, dados), nem sempre revisados; sem filtro de área, acesso aberto e instituição.",
         zenodo: "Zenodo: repositório aberto do CERN, inclui trabalhos não publicados em periódicos; sem filtro de idioma, área e instituição, nem ordenação por citações.",
+        ...Object.fromEntries(Object.entries(RECORTES_CROSSREF).map(([v, f]) => [v, `${f.rotulo}: consultado pelo Crossref, só registros com o prefixo ${f.prefixo}; sem filtro de idioma, área, acesso aberto e instituição.`])),
+        arxiv: "arXiv: preprints, sem revisão por pares, consultados pelo DataCite.",
+        figshare: "Figshare: itens com DOI do próprio Figshare (10.6084), consultados pelo DataCite.",
+        inspire: "INSPIRE-HEP: física de altas energias; sem filtro de idioma, tipo e acesso aberto.",
+        pubmed: "PubMed: biomedicina e saúde; até 100 resultados por busca, sem resumo nem número de citações.",
+        plos: "PLOS: só os periódicos da Public Library of Science, todos de acesso aberto.",
+        eric: "ERIC: pesquisa em educação, sobretudo em inglês; ordem sempre por relevância.",
+        cinii: "CiNii: catálogo japonês; busca só pelo termo geral e pelo ano.",
+        wikisource: "Wikisource: textos integrais em português, úteis como fontes primárias; não informa autor nem ano, e o filtro de ano não se aplica.",
         semantic: "No Semantic Scholar os resultados vêm sempre por relevância, sem filtro de idioma nem de instituição, e a paginação vai até 1.000 resultados. A área usa as categorias dele (nem todas têm equivalente). O limite gratuito é dividido entre todos os usuários da internet: se a busca falhar, espere alguns segundos e tente de novo.",
       };
       const partes = fs.map((f) => textos[f]).filter(Boolean);
@@ -2125,6 +2149,9 @@ if (typeof document !== "undefined") {
         return { total: Math.min(d.total || 0, MAX_REGISTROS_S2), totalReal: d.total || 0, resultados: (d.data || []).map(normalizarSemantic) };
       }
       const extra = KP.POR_VALOR[fonte];
+      const recorte = RECORTES_CROSSREF[fonte];
+      // Acervos só de preprints não têm outro tipo de obra.
+      if (recorte && recorte.preprint && p.tipo && p.tipo !== "preprint") return { total: 0, totalReal: 0, resultados: [] };
       if (extra) {
         const urlE = extra.url(q, baseExtra(fonte));
         if (!urlE) return { total: 0, totalReal: 0, resultados: [] };
@@ -2135,13 +2162,17 @@ if (typeof document !== "undefined") {
         const timer = setTimeout(cancelar, 20000);
         let dados;
         try {
-          const re = await fetch(urlE, { signal: limite.signal });
-          if (!re.ok) {
-            const e = new Error("http");
-            e.status = re.status;
-            throw e;
+          if (extra.buscar) {
+            dados = await extra.buscar(urlE, limite.signal);
+          } else {
+            const re = await fetch(urlE, { signal: limite.signal });
+            if (!re.ok) {
+              const e = new Error("http");
+              e.status = re.status;
+              throw e;
+            }
+            dados = await re.json();
           }
-          dados = await re.json();
         } catch (e) {
           if (e.name === "AbortError" && !ctl.signal.aborted) throw new Error("tempo esgotado");
           throw e;
@@ -2152,7 +2183,7 @@ if (typeof document !== "undefined") {
         const { total, itens } = extra.extrair(dados);
         return { total: Math.min(total, extra.max), totalReal: total, resultados: itens.map((i) => extra.normalizar(i)) };
       }
-      const url = fonte === "crossref" ? urlCrossref(q, baseCrossref, hoje) : urlOpenAlex(q, baseOpenAlex, chave, hoje);
+      const url = ehCrossref(fonte) ? urlCrossref(q, baseCrossref, hoje) : urlOpenAlex(q, baseOpenAlex, chave, hoje);
       let r;
       for (let tentativa = 0; ; tentativa++) {
         r = await fetch(url, { signal: ctl.signal });
@@ -2175,11 +2206,11 @@ if (typeof document !== "undefined") {
         throw e;
       }
       const d = await r.json();
-      if (fonte === "crossref") {
+      if (ehCrossref(fonte)) {
         const t = d.message["total-results"] || 0;
         // Pareceres de revisão por pares não são obras citáveis: ficam de fora.
         const itens = (d.message.items || []).filter((it) => it.type !== "peer-review");
-        return { total: Math.min(t, MAX_REGISTROS), totalReal: t, resultados: itens.map(normalizarCrossref) };
+        return { total: Math.min(t, MAX_REGISTROS), totalReal: t, resultados: itens.map(normalizarCrossref).map((x) => (recorte && recorte.preprint ? { ...x, tipo: "Preprint" } : x)) };
       }
       const t = (d.meta && d.meta.count) || 0;
       return { total: Math.min(t, MAX_REGISTROS), totalReal: t, resultados: (d.results || []).map(normalizarOpenAlex) };
