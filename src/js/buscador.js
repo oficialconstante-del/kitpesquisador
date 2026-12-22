@@ -779,6 +779,9 @@ function referenciaAbnt(r, hoje = new Date()) {
 /* ---------- outras bases (somente links, sem consulta automática) ---------- */
 
 function urlsOutrasBases(p) {
+  const IBERO = "América Latina, Espanha e Portugal";
+  const AFRICA = "África";
+  const ORIENTE = "Ásia, Oriente Médio e Rússia";
   const texto = [p.q, p.tit, kwPlano(p)].filter(Boolean).join(" ") || p.doi || p.aut || p.pub || p.issn || p.isbn || p.orcid || p.fomento || p.inst || "";
   const q = enc(texto);
   let scholar = `https://scholar.google.com/scholar?hl=pt-BR&q=${q}`;
@@ -790,11 +793,11 @@ function urlsOutrasBases(p) {
   // Bases sem API aberta que o navegador possa consultar: a busca abre no próprio site, já com o termo.
   return [
     { nome: "Google Acadêmico", url: scholar, nota: "aplica anos e idioma" },
-    { nome: "SciELO", url: `https://search.scielo.org/?lang=pt&q=${q}`, nota: "periódicos ibero-americanos" },
-    { nome: "Redalyc", url: `https://www.redalyc.org/busquedaArticuloFiltros.oa?q=${q}`, nota: "revistas ibero-americanas" },
-    { nome: "Dialnet", url: `https://dialnet.unirioja.es/buscar/documentos?querysDismax.DOCUMENTAL_TODO=${q}`, nota: "humanidades e ciências sociais (Espanha e América Latina)" },
-    { nome: "Catálogo de Teses da CAPES", url: "https://catalogodeteses.capes.gov.br/catalogo-teses/#!/", nota: "sem busca por link: cole o termo na página" },
-    { nome: "Hemeroteca Digital Brasileira", url: "https://bndigital.bn.gov.br/hemeroteca-digital/", nota: "jornais e revistas históricos: cole o termo na página" },
+    { nome: "SciELO", grupo: IBERO, url: `https://search.scielo.org/?lang=pt&q=${q}`, nota: "periódicos ibero-americanos" },
+    { nome: "Redalyc", grupo: IBERO, url: `https://www.redalyc.org/busquedaArticuloFiltros.oa?q=${q}`, nota: "revistas ibero-americanas" },
+    { nome: "Dialnet", grupo: IBERO, url: `https://dialnet.unirioja.es/buscar/documentos?querysDismax.DOCUMENTAL_TODO=${q}`, nota: "humanidades e ciências sociais (Espanha e América Latina)" },
+    { nome: "Catálogo de Teses da CAPES", grupo: IBERO, url: "https://catalogodeteses.capes.gov.br/catalogo-teses/#!/", nota: "sem busca por link: cole o termo na página" },
+    { nome: "Hemeroteca Digital Brasileira", grupo: IBERO, url: "https://bndigital.bn.gov.br/hemeroteca-digital/", nota: "jornais e revistas históricos: cole o termo na página" },
     { nome: "PhilPapers", url: `https://philpapers.org/s/${q}`, nota: "filosofia" },
     { nome: "JSTOR", url: `https://www.jstor.org/action/doBasicSearch?Query=${q}`, nota: "parte do acervo exige acesso institucional" },
     { nome: "Academia.edu", url: `https://www.academia.edu/search?q=${q}`, nota: "sem API pública; pode pedir login" },
@@ -811,6 +814,28 @@ function urlsOutrasBases(p) {
     { nome: "CORE", url: `https://core.ac.uk/search?q=${q}`, nota: "repositórios de acesso aberto" },
     { nome: "Semantic Scholar", url: `https://www.semanticscholar.org/search?q=${q}`, nota: "" },
     { nome: "Internet Archive Scholar", url: `https://scholar.archive.org/search?q=${q}`, nota: "" },
+    { nome: "LA Referencia", grupo: IBERO, url: `https://www.lareferencia.info/vufind/Search/Results?lookfor=${q}&type=AllFields`, nota: "repositórios da América Latina e Espanha" },
+    { nome: "BVS / LILACS", grupo: IBERO, url: `https://pesquisa.bvsalud.org/portal/?lang=pt&q=${q}`, nota: "saúde na América Latina e no Caribe" },
+    { nome: "Portal de Periódicos da CAPES", grupo: IBERO, url: `https://www.periodicos.capes.gov.br/index.php/acervo/buscador.html?q=${q}`, nota: "parte do acervo exige acesso institucional" },
+    { nome: "RCAAP", grupo: IBERO, url: "https://www.rcaap.pt/", nota: "repositórios de Portugal: cole o termo na página" },
+    { nome: "AmeliCA", grupo: IBERO, url: "https://amelica.org/", nota: "acesso aberto na América Latina: cole o termo na página" },
+    { nome: "AfricArXiv", grupo: AFRICA, url: `https://zenodo.org/communities/africarxiv/records?q=${q}`, nota: "acervo africano no Zenodo" },
+    { nome: "J-STAGE", grupo: ORIENTE, url: `https://www.jstage.jst.go.jp/result/global/-char/en?globalSearchKey=${q}`, nota: "periódicos do Japão" },
+    { nome: "CNKI", grupo: ORIENTE, url: "https://www.cnki.net/", nota: "China: cole o termo na página" },
+    { nome: "Wanfang", grupo: ORIENTE, url: "https://www.wanfangdata.com.cn/", nota: "China: cole o termo na página; pode pedir verificação" },
+    { nome: "ChinaXiv", grupo: ORIENTE, url: "https://chinaxiv.org/", nota: "preprints da China: cole o termo na página" },
+    { nome: "KCI", grupo: ORIENTE, url: "https://www.kci.go.kr/", nota: "Coreia do Sul: cole o termo na página" },
+    { nome: "Shodhganga", grupo: ORIENTE, url: `https://shodhganga.inflibnet.ac.in/simple-search?query=${q}`, nota: "teses da Índia" },
+    { nome: "Neliti", grupo: ORIENTE, url: `https://www.neliti.com/search?q=${q}`, nota: "Indonésia e outros países" },
+    { nome: "ThaiJO", grupo: ORIENTE, url: "https://www.tci-thaijo.org/", nota: "periódicos da Tailândia: cole o termo na página" },
+    { nome: "TR Dizin", grupo: ORIENTE, url: `https://search.trdizin.gov.tr/tr/yayin/ara?q=${q}&order=relevance-DESC&page=1&limit=20`, nota: "índice nacional da Turquia" },
+    { nome: "DergiPark", grupo: ORIENTE, url: `https://dergipark.org.tr/tr/search?q=${q}&section=articles`, nota: "periódicos da Turquia" },
+    { nome: "SID", grupo: ORIENTE, url: `https://www.sid.ir/search/paper/${q}/fa`, nota: "Irã" },
+    { nome: "Noormags", grupo: ORIENTE, url: "https://www.noormags.ir/", nota: "periódicos do Irã: cole o termo na página" },
+    { nome: "Magiran", grupo: ORIENTE, url: "https://www.magiran.com/", nota: "periódicos do Irã: cole o termo na página" },
+    { nome: "e-Marefa", grupo: ORIENTE, url: "https://search.emarefa.net/en/", nota: "mundo árabe, para assinantes: cole o termo na página" },
+    { nome: "Al Manhal", grupo: ORIENTE, url: "https://platform.almanhal.com/", nota: "mundo árabe, para assinantes: cole o termo na página" },
+    { nome: "CyberLeninka", grupo: ORIENTE, url: `https://cyberleninka.ru/search?q=${q}`, nota: "Rússia, acesso aberto" },
   ];
 }
 
@@ -1333,13 +1358,26 @@ if (typeof document !== "undefined") {
       outras.textContent = "";
       blocoOutras.hidden = !q; // sem termo, não há links a mostrar
       if (!q) return;
+      const grupos = new Map();
       for (const b of urlsOutrasBases(lerFormulario())) {
+        const nome = b.grupo || "Gerais";
+        if (!grupos.has(nome)) {
+          const caixa = document.createElement("li");
+          caixa.className = "grupo-links";
+          const titulo = document.createElement("h3");
+          titulo.textContent = nome;
+          const lista = document.createElement("ul");
+          lista.className = "lista-links";
+          caixa.append(titulo, lista);
+          outras.appendChild(caixa);
+          grupos.set(nome, lista);
+        }
         const li = document.createElement("li");
         const a = document.createElement("a");
         a.href = b.url; a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = b.nome;
         li.appendChild(a);
         if (b.nota) li.appendChild(document.createTextNode(` — ${b.nota}`));
-        outras.appendChild(li);
+        grupos.get(nome).appendChild(li);
       }
     }
 
