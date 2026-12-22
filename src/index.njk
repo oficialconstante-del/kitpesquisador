@@ -1,7 +1,7 @@
 ---
 layout: base.njk
 titulo: ""
-descricao: "Buscador acadêmico gratuito: pesquise artigos, livros e teses em treze bases abertas (OpenAlex, Crossref, Semantic Scholar, BDTD, Oasisbr, DOAJ, HAL, OpenAIRE, Europe PMC, DataCite, Zenodo, Open Library e Internet Archive), com filtros por ano, tipo, idioma, área e acesso aberto, e abra a mesma busca no Google Acadêmico, SciELO e outras bases."
+descricao: "Buscador acadêmico gratuito: pesquise artigos, livros e teses em 25 bases abertas (OpenAlex, Crossref, Semantic Scholar, CiNii, BDTD, Oasisbr, SciELO, DOAJ, HAL, OpenAIRE, Zenodo, DataCite, Figshare, arXiv, INSPIRE-HEP, IEEE, Europe PMC, PubMed, PLOS, OpenEdition, SSRN, ERIC, Open Library, Internet Archive e Wikisource), com filtros por ano, tipo, idioma, área e acesso aberto, e abra a mesma busca no Google Acadêmico, SciELO e outras bases."
 scripts:
   - referencias.js
   - fontes-extras.js
@@ -9,7 +9,7 @@ scripts:
   - buscador-extras.js
 ---
 <h1>Buscador acadêmico</h1>
-<p class="texto intro-curta">Pesquise simultaneamente em 13 bases científicas abertas, filtre por acesso aberto e exporte referências em ABNT, BibTeX ou RIS.</p>
+<p class="texto intro-curta">Pesquise simultaneamente em 25 bases abertas, filtre por acesso aberto e exporte referências em ABNT, BibTeX ou RIS.</p>
 
 <form id="busca" class="buscador cartao" role="search" autocomplete="off"
       data-openalex="{{ site.buscador.openalexBase }}" data-crossref="{{ site.buscador.crossrefBase }}" data-email="{{ site.email }}">
@@ -49,7 +49,7 @@ scripts:
 
     <div class="acordeoes acordeao-bases">
       <section class="acordeao">
-        <h3><button type="button" class="acordeao-botao" id="ac-bases-b" aria-expanded="false" aria-controls="ac-bases">Bases de dados (13) <span class="selo" id="ac-bases-n"></span></button></h3>
+        <h3><button type="button" class="acordeao-botao" id="ac-bases-b" aria-expanded="false" aria-controls="ac-bases">Bases de dados (25) <span class="selo" id="ac-bases-n"></span></button></h3>
         <div class="acordeao-painel" id="ac-bases" role="region" aria-labelledby="ac-bases-b" hidden>
           <fieldset class="fontes">
             <legend>Fontes dos resultados <span class="dica-fonte">(marque uma ou mais)</span></legend>
@@ -236,7 +236,7 @@ scripts:
 
 <div class="texto">
   <h2>Como funciona</h2>
-  <p>Os resultados vêm do <strong>OpenAlex</strong>, um catálogo aberto e gratuito de publicações científicas, do <strong>Crossref</strong>, o registro de DOIs de editoras e revistas, e do <strong>Semantic Scholar</strong>, o catálogo do Allen Institute for AI. Também é possível pesquisar na <strong>BDTD</strong> (teses e dissertações brasileiras), na <strong>Oasisbr</strong> (revistas e repositórios do Brasil), no <strong>DOAJ</strong> (periódicos de acesso aberto), no <strong>HAL</strong> (arquivo aberto francês), no <strong>OpenAIRE</strong> (repositórios europeus), no <strong>Europe PMC</strong> (ciências da vida e saúde, inclui o PubMed), no <strong>DataCite</strong> e no <strong>Zenodo</strong> (repositórios com DOI), na <strong>Open Library</strong> (livros) e no <strong>Internet Archive</strong> (acervo digitalizado). São 13 bases abertas no total; a descrição de cada uma está em <a href="/fontes-de-pesquisa/">Fontes de pesquisa</a>. Marque várias fontes para juntar os resultados sem repetir a mesma obra. A consulta é feita pelo seu próprio navegador, direto nessas bases, e o Kit Pesquisador não guarda o que você pesquisa. Cada resultado mostra autoria, periódico ou editora, ano, tipo, número de citações, resumo (quando existe) e um link para a versão em acesso aberto, quando há.</p>
+  <p>Os resultados vêm do <strong>OpenAlex</strong>, um catálogo aberto e gratuito de publicações científicas, do <strong>Crossref</strong>, o registro de DOIs de editoras e revistas, e do <strong>Semantic Scholar</strong>, o catálogo do Allen Institute for AI. Também é possível pesquisar na <strong>BDTD</strong> (teses e dissertações brasileiras), na <strong>Oasisbr</strong> (revistas e repositórios do Brasil), no <strong>DOAJ</strong> (periódicos de acesso aberto), no <strong>HAL</strong> (arquivo aberto francês), no <strong>OpenAIRE</strong> (repositórios europeus), no <strong>Europe PMC</strong> (ciências da vida e saúde, inclui o PubMed), no <strong>DataCite</strong> e no <strong>Zenodo</strong> (repositórios com DOI), na <strong>Open Library</strong> (livros) e no <strong>Internet Archive</strong> (acervo digitalizado). Há ainda os recortes por área: <strong>SciELO</strong>, <strong>OpenEdition</strong>, <strong>IEEE</strong> e <strong>SSRN</strong> (via Crossref), <strong>arXiv</strong> e <strong>Figshare</strong> (via DataCite), além de <strong>INSPIRE-HEP</strong>, <strong>PubMed</strong>, <strong>PLOS</strong>, <strong>ERIC</strong>, <strong>CiNii</strong> e <strong>Wikisource</strong>. São 25 bases abertas no total; a descrição de cada uma está em <a href="/fontes-de-pesquisa/">Fontes de pesquisa</a>. Marque várias fontes para juntar os resultados sem repetir a mesma obra. A consulta é feita pelo seu próprio navegador, direto nessas bases, e o Kit Pesquisador não guarda o que você pesquisa. Cada resultado mostra autoria, periódico ou editora, ano, tipo, número de citações, resumo (quando existe) e um link para a versão em acesso aberto, quando há.</p>
 
   <h2>Por que o Google Acadêmico não aparece nos resultados</h2>
   <p>O Google Acadêmico não oferece uma forma pública e autorizada de consulta por outros sites. Em vez de copiar seus resultados, o buscador monta o link da mesma pesquisa para você abrir lá. Isso vale para o JSTOR, o SciELO e as demais bases listadas acima.</p>
@@ -250,7 +250,7 @@ scripts:
     <li>Na <strong>Busca avançada</strong> há campos para <strong>autor</strong>, <strong>palavras do título</strong>, <strong>publicação</strong> (periódico ou editora), <strong>ISSN</strong> e <strong>palavras-chave</strong>; eles podem ser usados com ou sem o termo geral. Cada base aplica os que oferece e a página avisa quais foram ignorados.</li>
     <li>Com "Máximo de resultados" em 50, 100 ou 200, a busca carrega várias páginas de uma vez (sem paginação) e o painel <strong>Métricas de citação</strong> mostra obras, citações, citações por ano, h-index, g-index e outras medidas dessas obras. Marque obras para calcular só as delas.</li>
     <li>Cole um <strong>DOI</strong> (puro ou em link) para localizar a obra direto no OpenAlex, no Crossref e no DataCite. <strong>ORCID</strong>, <strong>instituição (nome ou ROR)</strong>, <strong>agência de fomento</strong> e <strong>ISBN</strong> refinam a busca por autoria e edição; cada base aplica os filtros que oferece e a barra de status avisa os ignorados.</li>
-    <li><strong>Excluir termos</strong> descarta obras com essas palavras no título ou no resumo. <strong>Mínimo de citações</strong> pula as bases sem dados de citação (BDTD, DOAJ, HAL e Zenodo). "Excluir obras retratadas" vem marcado: a verificação vale para OpenAlex, Crossref e Europe PMC.</li>
+    <li><strong>Excluir termos</strong> descarta obras com essas palavras no título ou no resumo. <strong>Mínimo de citações</strong> pula as bases sem dados de citação (como BDTD, DOAJ, HAL, Zenodo e PubMed). "Excluir obras retratadas" vem marcado: a verificação vale para OpenAlex, Crossref e Europe PMC.</li>
   </ul>
 
   <h2>Limites e cuidados</h2>
@@ -284,11 +284,11 @@ scripts:
   </details>
   <details>
     <summary>Quantas bases o buscador consulta?</summary>
-    <p>Treze bases abertas: OpenAlex, Crossref, Semantic Scholar, BDTD, Oasisbr, DOAJ, HAL, OpenAIRE, Europe PMC, DataCite, Zenodo, Open Library e Internet Archive. Marque uma ou mais em "Bases de dados", que as agrupa por tipo.</p>
+    <p>25 bases abertas: OpenAlex, Crossref, Semantic Scholar, CiNii, BDTD, Oasisbr, SciELO, DOAJ, HAL, OpenAIRE, Zenodo, DataCite, Figshare, arXiv, INSPIRE-HEP, IEEE, Europe PMC, PubMed, PLOS, OpenEdition, SSRN, ERIC, Open Library, Internet Archive e Wikisource. Marque uma ou mais em "Bases de dados", que as agrupa por tipo.</p>
   </details>
   <details>
     <summary>Meu termo de busca é enviado a alguém?</summary>
-    <p>O termo vai do seu navegador direto para as bases marcadas (OpenAlex, Crossref, Semantic Scholar, BDTD, Oasisbr, DOAJ, HAL, OpenAIRE, Europe PMC, DataCite, Zenodo, Open Library ou Internet Archive), e essas bases veem o seu endereço de IP. O Kit Pesquisador não recebe nem guarda a pesquisa. A chave opcional do OpenAlex fica só no seu navegador.</p>
+    <p>O termo vai do seu navegador direto para as bases marcadas (OpenAlex, Crossref, Semantic Scholar, CiNii, BDTD, Oasisbr, SciELO, DOAJ, HAL, OpenAIRE, Zenodo, DataCite, Figshare, arXiv, INSPIRE-HEP, IEEE, Europe PMC, PubMed, PLOS, OpenEdition, SSRN, ERIC, Open Library, Internet Archive e Wikisource), e essas bases veem o seu endereço de IP. O Kit Pesquisador não recebe nem guarda a pesquisa. A chave opcional do OpenAlex fica só no seu navegador.</p>
   </details>
 </div>
 
