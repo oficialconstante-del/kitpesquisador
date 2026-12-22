@@ -1264,89 +1264,8 @@
 
   /* ---------- conjunto ---------- */
 
-  /* ---------- Scopus (Elsevier): só com a chave de API do próprio usuário ---------- */
-
-  const TIPO_SCOPUS = { artigo: "ar", revisao: "re", livro: "bk", capitulo: "ch", conferencia: "cp" };
-
-  const scopus = {
-    valor: "scopus",
-    rotulo: "Scopus",
-    dica: "exige sua chave da Elsevier",
-    max: 5000,
-    precisaChave: true,
-    suporte: ["idioma", "oa", "ord"],
-    ignorados(p) {
-      const l = [];
-      if (p.area) l.push("área");
-      if (p.br) l.push("instituição no Brasil");
-      if (p.lic) l.push("licença");
-      if (p.tipo && !TIPO_SCOPUS[p.tipo]) l.push("tipo");
-      return l.concat(semCampo(p, ["aut", "tit", "pub", "issn", "kw", "orcid"]));
-    },
-    url(p, base) {
-      if (p.tipo && !TIPO_SCOPUS[p.tipo]) return null;
-      const texto = (v) => palavras(v).join(" AND ");
-      const cl = [];
-      if (p.q) cl.push(`TITLE-ABS-KEY(${p.q})`);
-      if (p.kw) {
-        const op = p.kwop === "OR" ? " OR " : " AND ";
-        cl.push(`(${itensLista(p.kw).map((t) => `KEY(${frase(t)})`).join(op)})`);
-      }
-      if (p.aut) cl.push(`AUTH(${texto(p.aut)})`);
-      if (p.tit) cl.push(`TITLE(${texto(p.tit)})`);
-      if (p.pub) cl.push(`SRCTITLE(${texto(p.pub)})`);
-      if (p.issn) cl.push(`ISSN(${limpo(p.issn)})`);
-      if (p.orcid) cl.push(`ORCID(${limpo(p.orcid)})`);
-      if (p.tipo) cl.push(`DOCTYPE(${TIPO_SCOPUS[p.tipo]})`);
-      if (p.idioma && NOME_IDIOMA[p.idioma]) cl.push(`LANGUAGE(${NOME_IDIOMA[p.idioma]})`);
-      if (p.oa) cl.push("OPENACCESS(1)");
-      if (!cl.length) return null;
-      const ordem = { citacoes: "-citedby-count", recentes: "-coverDate", antigos: "+coverDate" }[p.ord] || "relevancy";
-      const partes = [`query=${enc(cl.join(" AND "))}`, `count=${POR_PAGINA}`, `start=${(p.pag - 1) * POR_PAGINA}`, `sort=${enc(ordem)}`];
-      if (p.de || p.ate) partes.push(`date=${p.de || 1788}-${p.ate || new Date().getFullYear() + 1}`);
-      // A chave vai como parâmetro para o navegador não precisar de consulta prévia (CORS).
-      partes.push("httpAccept=application%2Fjson", `apiKey=${enc(p.chaveScopus || "")}`);
-      return `${base.replace(/\/$/, "")}/content/search/scopus?${partes.join("&")}`;
-    },
-    extrair(d) {
-      const r = (d && d["search-results"]) || {};
-      const itens = (r.entry || []).filter((e) => e && !e.error);
-      return { total: Number(r["opensearch:totalResults"]) || 0, itens };
-    },
-    normalizar(it) {
-      const doi = doiLimpo(it["prism:doi"]);
-      const pagina = seguro(((it.link || []).find((l) => l["@ref"] === "scopus") || {})["@href"]);
-      const nome = String(it["dc:creator"] || "").trim();
-      // A visão básica do Scopus traz só o primeiro autor, como "Sobrenome I.".
-      const m = /^(.+?),?\s+((?:\p{Lu}\.[-\s]?)+)$/u.exec(nome);
-      const autor = m ? { nome: `${m[2].trim()} ${m[1]}`, dado: m[2].trim(), sobrenome: m[1] } : nome ? { nome } : null;
-      const sub = it.subtypeDescription || "";
-      const tipos = { Article: "Artigo", Review: "Revisão", Book: "Livro", "Book Chapter": "Capítulo", "Conference Paper": "Trabalho em evento" };
-      return {
-        id: it["dc:identifier"] || doi,
-        titulo: semHtml(it["dc:title"]) || "(sem título)",
-        autores: autor ? [autor] : [],
-        fonte: it["prism:publicationName"] || "",
-        ano: ano(it["prism:coverDate"]),
-        tipo: tipos[sub] || sub,
-        idioma: "",
-        doi,
-        url: doi ? `https://doi.org/${doi}` : pagina,
-        urlPagina: pagina,
-        urlAberta: "",
-        pdf: "",
-        aberto: it.openaccessFlag === true || it.openaccess === "1",
-        citacoes: Number(it["citedby-count"]) || 0,
-        resumo: semHtml(it["dc:description"]),
-        volume: it["prism:volume"] || "",
-        numero: it["prism:issueIdentifier"] || "",
-        paginas: it["prism:pageRange"] || "",
-      };
-    },
-  };
-
   const FONTES_EXTRAS = [bdtd, doaj, hal, openaire, europepmc, datacite, zenodo, oasisbr, openlibrary, internetarchive,
-    arxiv, figshare, inspire, pubmed, plos, eric, cinii, wikisource, scopus];
+    arxiv, figshare, inspire, pubmed, plos, eric, cinii, wikisource];
   const POR_VALOR = Object.fromEntries(FONTES_EXTRAS.map((f) => [f.valor, f]));
 
   const api = {
@@ -1371,7 +1290,6 @@
       eric: "https://api.ies.ed.gov",
       cinii: "https://cir.nii.ac.jp",
       wikisource: "https://pt.wikisource.org",
-      scopus: "https://api.elsevier.com",
     },
     autorVirgula,
     semHtml,
