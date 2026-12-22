@@ -1624,3 +1624,4 @@ html.est-aberto { overflow: hidden; }
 /* Chave do Scopus, abaixo das bases */
 .campo-scopus { margin-top: var(--espaco-3); }
 .campo-scopus input { max-width: 28rem; }
+.aviso-chave { margin: var(--espaco-1) 0 0; font-size: 0.85rem; color: var(--cor-alerta); }
